@@ -1,111 +1,111 @@
 import React, { useState, useMemo } from "react";
-import { FaCheck, FaTimes, FaPlus } from "react-icons/fa";
-import useCountryStateOptions from "../../hooks/useCountryStateOptions";
+import { FaCheck, FaTimes, FaPlus, FaUndo } from "react-icons/fa";
+import CountryStateFilterGroup from "./CountryStateFilterGroup";
+import {
+  AGE_OPTIONS,
+  AVAILABILITY_OPTIONS,
+  CURRENCY_OPTIONS,
+  EDUCATION_OPTIONS,
+  EMPTY_SEARCH_FORM_DATA,
+  GENDER_OPTIONS,
+  INDUSTRY_OPTIONS,
+  JOB_TITLE_OPTIONS,
+  MARITAL_OPTIONS,
+  RATE_OPTIONS,
+  REMOTE_PREFERENCE_OPTIONS,
+  SKILL_OPTIONS,
+  WORK_TYPE_OPTIONS,
+  countActiveSearchFilters,
+  updateSearchFormData,
+} from "./searchCriteriaConfig";
 
 const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
-  const { countries, states } = useCountryStateOptions(formData.countryInput);
-
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => {
-      const next = { ...prev, [name]: value };
-      if (name === "countryInput" && value !== prev.countryInput) {
-        next.stateInput = "";
-      }
-      return next;
-    });
+    setFormData((prev) => updateSearchFormData(prev, name, value));
   };
+
+  const activeFilterCount = countActiveSearchFilters(formData);
 
   return (
     <div className="w-full max-w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 bg-[#1A3E32] rounded-2xl">
-      <FormHeader />
+      <FormHeader
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFormData({ ...EMPTY_SEARCH_FORM_DATA })}
+      />
       <Divider />
 
       <div className="max-w-3xl mx-auto rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
         <SearchInput
           id="jobInput"
           label="JOB TITLE"
+          helperText="Target role or job title"
           value={formData.jobInput}
           onChange={handleChange}
           placeholder="Enter your job or select from list"
-          options={[
-            "Software Engineer",
-            "Product Designer",
-            "Data Analyst",
-            "Project Manager",
-            "Marketing Specialist",
-          ]}
+          options={JOB_TITLE_OPTIONS}
         />
         <Divider small />
 
         <SearchInput
           id="industryInput"
           label="INDUSTRY"
+          helperText="Business sector or specialization"
           value={formData.industryInput}
           onChange={handleChange}
           placeholder="Enter sector"
-          options={[
-            "Technology",
-            "Healthcare",
-            "Finance",
-            "Education",
-            "Retail",
-          ]}
+          options={INDUSTRY_OPTIONS}
         />
         <Divider small />
 
-        <SearchInput
-          id="countryInput"
-          label="PREFERRED COUNTRY"
-          value={formData.countryInput}
+        <CountryStateFilterGroup
+          title="Preferred Job Location"
+          subtitle="Where the recruiter's job is located or candidate prefers to work"
+          icon="location"
+          idPrefix="sidebar-"
+          countryId="countryInput"
+          countryLabel="PREFERRED COUNTRY"
+          countryPlaceholder="Enter or select preferred country"
+          countryValue={formData.countryInput}
+          stateId="stateInput"
+          stateLabel="PREFERRED STATE"
+          statePlaceholder="Select or enter preferred state"
+          stateEmptyPlaceholder="Select a preferred country first"
+          stateValue={formData.stateInput}
           onChange={handleChange}
-          placeholder="Enter or select"
-          options={countries}
+          variant="dark"
+          layout="stack"
         />
         <Divider small />
 
-        {formData.countryInput && states.length > 0 ? (
-          <SearchInput
-            id="stateInput"
-            label="PREFERRED STATE"
-            value={formData.stateInput}
-            onChange={handleChange}
-            placeholder="Select a state"
-            options={states}
-          />
-        ) : formData.countryInput && states.length === 0 ? (
-          <div className="w-full p-3 sm:p-4 rounded-lg">
-            <p className="text-[#ffffff] text-sm font-medium">PREFERRED STATE</p>
-            <p className="text-white/70 text-sm mt-2">
-              No states listed for this country — leave blank or type in the main search.
-            </p>
-          </div>
-        ) : (
-          <SearchInput
-            id="stateInput"
-            label="PREFERRED STATE"
-            value={formData.stateInput}
-            onChange={handleChange}
-            placeholder="Select a country first"
-            options={[]}
-            disabled
-          />
-        )}
+        <CountryStateFilterGroup
+          title="Candidate Origin"
+          subtitle="Candidate's home country and state of origin"
+          icon="origin"
+          idPrefix="sidebar-"
+          countryId="originCountryInput"
+          countryLabel="COUNTRY OF ORIGIN"
+          countryPlaceholder="Enter or select country of origin"
+          countryValue={formData.originCountryInput}
+          stateId="originStateInput"
+          stateLabel="STATE OF ORIGIN"
+          statePlaceholder="Select or enter state of origin"
+          stateEmptyPlaceholder="Select country of origin first"
+          stateValue={formData.originStateInput}
+          onChange={handleChange}
+          variant="dark"
+          layout="stack"
+        />
         <Divider small />
 
         <SearchInput
           id="workTypeInput"
           label="WORK TYPE"
+          helperText="Employment arrangement"
           value={formData.workTypeInput}
           onChange={handleChange}
           placeholder="Enter or select"
-          options={[
-            "Full-time",
-            "Part-time",
-            "Contract",
-            "Freelance",
-            "Remote",
-          ]}
+          options={WORK_TYPE_OPTIONS}
         />
         <Divider small />
 
@@ -113,9 +113,10 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
           <SearchInput
             id="salaryInput"
             label="SALARY"
+            helperText="Minimum expected salary"
             value={formData.salaryInput}
             onChange={handleChange}
-            placeholder="Enter"
+            placeholder="Enter amount"
             type="text"
           />
           <Divider small />
@@ -126,7 +127,7 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
             value={formData.currencyInput}
             onChange={handleChange}
             placeholder="Enter or select"
-            options={["USD", "EUR", "GBP", "JPY", "CAD"]}
+            options={CURRENCY_OPTIONS}
           />
         </div>
         <Divider small />
@@ -134,11 +135,12 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
         <div className="space-y-4">
           <SearchInput
             id="remoteInput"
-            label="REMOTE REFERENCE"
+            label="REMOTE PREFERENCE"
+            helperText="Remote, Hybrid, or Onsite"
             value={formData.remoteInput}
             onChange={handleChange}
-            placeholder="Enter"
-            type="text"
+            placeholder="Enter or select"
+            options={REMOTE_PREFERENCE_OPTIONS}
           />
           <Divider small />
 
@@ -148,15 +150,19 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
             value={formData.availabilityInput}
             onChange={handleChange}
             placeholder="Enter or select"
-            options={[
-              "Immediately",
-              "1-2 weeks",
-              "1 month",
-              "2 months",
-              "3+ months",
-            ]}
+            options={AVAILABILITY_OPTIONS}
           />
         </div>
+        <Divider small />
+
+        <SearchInput
+          id="rateInput"
+          label="RATE"
+          value={formData.rateInput}
+          onChange={handleChange}
+          placeholder="Enter or select"
+          options={RATE_OPTIONS}
+        />
         <Divider small />
 
         <SearchInput
@@ -165,13 +171,7 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
           value={formData.educationInput}
           onChange={handleChange}
           placeholder="Enter or select"
-          options={[
-            "High School",
-            "Associate Degree",
-            "Bachelor's Degree",
-            "Master's Degree",
-            "PhD",
-          ]}
+          options={EDUCATION_OPTIONS}
         />
         <Divider small />
 
@@ -180,7 +180,7 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
           label="SKILL"
           value={formData.skillInput}
           onChange={handleChange}
-          options={["JavaScript", "React", "Node.js", "Python", "SQL", "Backend Development", "TypeScript", "UI/UX Design", "Figma", "AWS", "Product Management"]}
+          options={SKILL_OPTIONS}
         />
         <Divider small />
 
@@ -190,7 +190,7 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
             label="TRIBE"
             value={formData.tribeInput}
             onChange={handleChange}
-            placeholder="Enter"
+            placeholder="Enter tribe"
             type="text"
           />
           <Divider small />
@@ -201,7 +201,7 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
             value={formData.ageInput}
             onChange={handleChange}
             placeholder="Enter or select"
-            options={["18-24", "25-34", "35-44", "45-54", "55+"]}
+            options={AGE_OPTIONS}
           />
         </div>
         <Divider small />
@@ -212,37 +212,52 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
             label="GENDER"
             value={formData.genderInput}
             onChange={handleChange}
-            placeholder="Enter"
-            type="text"
+            placeholder="Enter or select"
+            options={GENDER_OPTIONS}
           />
           <Divider small />
 
           <SearchInput
             id="maritalInput"
-            label="MARITAL"
+            label="MARITAL STATUS"
             value={formData.maritalInput}
             onChange={handleChange}
             placeholder="Enter or select"
-            options={["Single", "Married", "Divorced", "Widowed", "Separated"]}
+            options={MARITAL_OPTIONS}
           />
         </div>
         <Divider small />
 
         <SearchButton
           onSearch={onSearch}
-          disabled={!Object.values(formData).some((val) => val.trim() !== "")}
+          disabled={activeFilterCount === 0}
         />
       </div>
     </div>
   );
 };
 
-const FormHeader = () => {
+const FormHeader = ({ activeFilterCount = 0, onReset }) => {
   return (
-    <div className="max-w-3xl mx-auto rounded-2xl p-4 sm:p-6 bg-[#1A3E32] shadow-sm">
-      <p className="text-xl sm:text-2xl font-medium text-[#ffffff] text-center">
+    <div className="max-w-3xl mx-auto rounded-2xl p-4 sm:p-6 bg-[#1A3E32] shadow-sm text-center">
+      <p className="text-xl sm:text-2xl font-medium text-[#ffffff]">
         Search Criteria
       </p>
+      {activeFilterCount > 0 && (
+        <div className="mt-2 flex items-center justify-center gap-3">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/10 text-green-200 text-[11px] font-semibold">
+            {activeFilterCount} active
+          </span>
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center gap-1 text-[11px] text-white/75 hover:text-red-300 transition-colors cursor-pointer"
+          >
+            <FaUndo className="h-2.5 w-2.5" />
+            Reset
+          </button>
+        </div>
+      )}
     </div>
   );
 };
@@ -259,6 +274,7 @@ const Divider = ({ small = false }) => {
 const SearchInput = ({
   id,
   label,
+  helperText,
   value,
   onChange,
   placeholder,
@@ -266,20 +282,26 @@ const SearchInput = ({
   type = "datalist",
   disabled = false,
 }) => {
+  const domId = `sidebar-${id}`;
   return (
     <div className="w-full p-3 sm:p-4 rounded-lg">
       <label
-        htmlFor={id}
+        htmlFor={domId}
         className="text-[#ffffff] text-sm sm:text-[12px] font-medium block mb-1"
       >
         {label}
       </label>
+      {helperText && (
+        <p className="text-[11px] text-white/65 leading-snug mb-1.5">
+          {helperText}
+        </p>
+      )}
       <div className="relative">
         <input
-          list={type === "datalist" && !disabled ? `${id}List` : undefined}
-          id={id}
+          list={type === "datalist" && !disabled ? `${domId}List` : undefined}
+          id={domId}
           name={id}
-          value={value}
+          value={value ?? ""}
           onChange={onChange}
           disabled={disabled}
           className={`w-full rounded-xl px-4 py-2 sm:py-3 pr-10 border border-[#556B1F] focus:outline-none focus:ring-2 focus:ring-[#16730F] text-[#ffffff] text-sm sm:text-base ${
@@ -288,10 +310,10 @@ const SearchInput = ({
           placeholder={placeholder}
         />
         {value && !disabled && (
-          <FaCheck className="absolute right-3 top-1/2 -translate-y-1/2 text-green-500 text-lg" />
+          <FaCheck className="absolute right-3 top-1/2 -translate-y-1/2 text-green-500 text-lg pointer-events-none" />
         )}
         {type === "datalist" && options.length > 0 && (
-          <datalist id={`${id}List`}>
+          <datalist id={`${domId}List`}>
             {options.map((option) => (
               <option key={option} value={option}>
                 {option}
@@ -305,6 +327,7 @@ const SearchInput = ({
 };
 
 const SkillsMultiInputDark = ({ id = "skillInput", label = "SKILL", options = [], value = "", onChange }) => {
+  const domId = `sidebar-${id}`;
   const [inputValue, setInputValue] = useState("");
 
   const selectedSkills = useMemo(() => {
@@ -359,7 +382,7 @@ const SkillsMultiInputDark = ({ id = "skillInput", label = "SKILL", options = []
   return (
     <div className="w-full p-3 sm:p-4 rounded-lg">
       <div className="flex items-center justify-between mb-1">
-        <label htmlFor={id} className="text-[#ffffff] text-sm sm:text-[12px] font-medium block">
+        <label htmlFor={domId} className="text-[#ffffff] text-sm sm:text-[12px] font-medium block">
           {label}
         </label>
         {selectedSkills.length > 0 && (
@@ -370,8 +393,8 @@ const SkillsMultiInputDark = ({ id = "skillInput", label = "SKILL", options = []
       </div>
       <div className="relative">
         <input
-          list={`${id}List`}
-          id={id}
+          list={`${domId}List`}
+          id={domId}
           name={id}
           value={inputValue}
           onChange={handleInputChange}
@@ -388,7 +411,7 @@ const SkillsMultiInputDark = ({ id = "skillInput", label = "SKILL", options = []
         >
           Add
         </button>
-        <datalist id={`${id}List`}>
+        <datalist id={`${domId}List`}>
           {availableOptions.map((option) => (
             <option key={option} value={option} />
           ))}

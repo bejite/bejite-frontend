@@ -9,6 +9,10 @@ import JobSearchFormGreen from "../../components/candidate-search-page/JobSearch
 import UserMainProfileCard from "../../components/candidate-search-page/UserMainProfileCard";
 import NewsFeedLayout from "../../components/layout/NewsFeedLayout";
 import AseSearchCreditNotice from "../../components/candidate-search-page/AseSearchCreditNotice";
+import {
+  EMPTY_SEARCH_FORM_DATA,
+  countActiveSearchFilters,
+} from "../../components/candidate-search-page/searchCriteriaConfig";
 
 const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
 
@@ -31,23 +35,7 @@ function useIsDesktop() {
 
 const CandidateSearchPage = () => {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    jobInput: "",
-    industryInput: "",
-    countryInput: "",
-    stateInput: "",
-    workTypeInput: "",
-    salaryInput: "",
-    currencyInput: "",
-    remoteInput: "",
-    availabilityInput: "",
-    educationInput: "",
-    skillInput: "",
-    tribeInput: "",
-    ageInput: "",
-    genderInput: "",
-    maritalInput: "",
-  });
+  const [formData, setFormData] = useState(() => ({ ...EMPTY_SEARCH_FORM_DATA }));
 
   const [showResults, setShowResults] = useState(false);
   const [appliedSearchCriteria, setAppliedSearchCriteria] = useState(null);
@@ -60,7 +48,7 @@ const CandidateSearchPage = () => {
   const resultsScrollRef = useRef(null);
   const isDesktop = useIsDesktop();
 
-  const hasAtLeastOneField = Object.values(formData).some((val) => val.trim() !== "");
+  const hasAtLeastOneField = countActiveSearchFilters(formData) > 0;
   const activeSearchCriteria = appliedSearchCriteria ?? formData;
 
   const scrollSearchViewToTop = useCallback(() => {
