@@ -10,6 +10,7 @@ export function buildCandidateSearchParams(searchCriteria = {}, page = 1, limit 
 
   appendIfPresent("title", searchCriteria.jobInput);
   appendIfPresent("industry", searchCriteria.industryInput);
+  appendIfPresent("job_level", searchCriteria.jobLevelInput);
   appendIfPresent("preferred_country", searchCriteria.countryInput);
   appendIfPresent("preferred_state", searchCriteria.stateInput);
   appendIfPresent("country_of_origin", searchCriteria.originCountryInput);

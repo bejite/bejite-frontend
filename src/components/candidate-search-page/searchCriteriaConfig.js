@@ -1,6 +1,11 @@
+import { JOB_LEVEL_OPTIONS } from "../../data/jobTypeData";
+
+export { JOB_LEVEL_OPTIONS };
+
 export const EMPTY_SEARCH_FORM_DATA = {
   jobInput: "",
   industryInput: "",
+  jobLevelInput: "",
   countryInput: "",
   stateInput: "",
   originCountryInput: "",

@@ -1,6 +1,7 @@
 import React, { memo, useState, useMemo } from "react";
 import { FaCheck, FaSearch, FaTimes, FaPlus, FaUndo } from "react-icons/fa";
 import CountryStateFilterGroup from "./CountryStateFilterGroup";
+import RecruiterSelect from "../recruiter/RecruiterSelect";
 import {
   AGE_OPTIONS,
   AVAILABILITY_OPTIONS,
@@ -9,6 +10,7 @@ import {
   EMPTY_SEARCH_FORM_DATA,
   GENDER_OPTIONS,
   INDUSTRY_OPTIONS,
+  JOB_LEVEL_OPTIONS,
   JOB_TITLE_OPTIONS,
   MARITAL_OPTIONS,
   RATE_OPTIONS,
@@ -303,7 +305,7 @@ const SearchCriteria = ({ formData, setFormData, onSearch }) => {
             Advanced Search Engine
           </p>
           <p className="text-xs sm:text-sm text-gray-500 text-center mt-1.5 max-w-xl mx-auto">
-            Narrow candidates by job role, preferred job location, country &amp; state of origin, compensation, skills, and personal details.
+            Narrow candidates by job role, job level, preferred job location, country &amp; state of origin, compensation, skills, and personal details.
           </p>
           {activeFilterCount > 0 && (
             <div className="mt-3 flex items-center justify-center gap-3">
@@ -343,6 +345,26 @@ const SearchCriteria = ({ formData, setFormData, onSearch }) => {
             value={formData.industryInput}
             onChange={handleChange}
           />
+          <div className="w-full p-3 sm:p-4 rounded-lg">
+            <label
+              htmlFor="jobLevelInput"
+              className="text-[#16730F] text-sm sm:text-[12px] font-medium block mb-1"
+            >
+              JOB LEVEL
+            </label>
+            <p className="text-[11px] text-gray-500 leading-snug mb-1.5">
+              Target career level or seniority (e.g., Consultant, C-Suite, Executive, Mid-level)
+            </p>
+            <RecruiterSelect
+              id="jobLevelInput"
+              name="jobLevelInput"
+              value={formData.jobLevelInput ?? ""}
+              onChange={handleChange}
+              options={JOB_LEVEL_OPTIONS}
+              placeholder="Select job level"
+              searchable={false}
+            />
+          </div>
 
           <div className="px-3 sm:px-4 space-y-4">
             <CountryStateFilterGroup

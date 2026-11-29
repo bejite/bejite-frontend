@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { FaCheck, FaTimes, FaPlus, FaUndo } from "react-icons/fa";
+import { FaCheck, FaTimes, FaPlus, FaUndo, FaChevronDown } from "react-icons/fa";
 import CountryStateFilterGroup from "./CountryStateFilterGroup";
 import {
   AGE_OPTIONS,
@@ -9,6 +9,7 @@ import {
   EMPTY_SEARCH_FORM_DATA,
   GENDER_OPTIONS,
   INDUSTRY_OPTIONS,
+  JOB_LEVEL_OPTIONS,
   JOB_TITLE_OPTIONS,
   MARITAL_OPTIONS,
   RATE_OPTIONS,
@@ -55,6 +56,17 @@ const JobSearchFormGreen = ({ formData, setFormData, onSearch }) => {
           onChange={handleChange}
           placeholder="Enter sector"
           options={INDUSTRY_OPTIONS}
+        />
+        <Divider small />
+
+        <SelectInputDark
+          id="jobLevelInput"
+          label="JOB LEVEL"
+          helperText="Candidate seniority or career level"
+          value={formData.jobLevelInput}
+          onChange={handleChange}
+          placeholder="Select job level"
+          options={JOB_LEVEL_OPTIONS}
         />
         <Divider small />
 
@@ -268,6 +280,62 @@ const Divider = ({ small = false }) => {
       className={`max-w-[150px] mx-auto border-t-2 ${small ? "border-[#E0E0E0]" : "border-[#16730F]"
         }`}
     />
+  );
+};
+
+const SelectInputDark = ({
+  id,
+  label,
+  helperText,
+  value,
+  onChange,
+  placeholder = "Select an option",
+  options = [],
+}) => {
+  const domId = `sidebar-${id}`;
+  const hasValue = String(value ?? "").trim() !== "";
+  return (
+    <div className="w-full p-3 sm:p-4 rounded-lg">
+      <label
+        htmlFor={domId}
+        className="text-[#ffffff] text-sm sm:text-[12px] font-medium block mb-1"
+      >
+        {label}
+      </label>
+      {helperText && (
+        <p className="text-[11px] text-white/65 leading-snug mb-1.5">
+          {helperText}
+        </p>
+      )}
+      <div className="relative">
+        <select
+          id={domId}
+          name={id}
+          value={value ?? ""}
+          onChange={onChange}
+          className={`w-full appearance-none rounded-xl px-4 py-2 sm:py-3 pr-10 border border-[#556B1F] bg-[#1A3E32] focus:outline-none focus:ring-2 focus:ring-[#16730F] text-sm sm:text-base cursor-pointer transition-colors ${
+            hasValue ? "text-white font-medium" : "text-white/60"
+          }`}
+        >
+          <option value="" className="bg-[#1A3E32] text-white/70">
+            {placeholder}
+          </option>
+          {options.map((option) => (
+            <option
+              key={option}
+              value={option}
+              className="bg-[#1A3E32] text-white"
+            >
+              {option}
+            </option>
+          ))}
+        </select>
+        <FaChevronDown
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/70 text-xs pointer-events-none"
+          aria-hidden="true"
+        />
+      </div>
+    </div>
   );
 };
 

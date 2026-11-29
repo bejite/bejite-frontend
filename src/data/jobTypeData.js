@@ -80,6 +80,16 @@ export const INDUSTRY_OPTIONS = [
 
 export const COUNTRY_OPTIONS = getAllCountryNames();
 
+export const JOB_LEVEL_OPTIONS = [
+  "Consultant",
+  "C-Suite",
+  "Executive",
+  "Mid-level",
+  "Beginner",
+  "Intern",
+  "Zero Experience",
+];
+
 export const WORK_TYPE_OPTIONS = [
   "Full-time",
   "NYSC Posting",
