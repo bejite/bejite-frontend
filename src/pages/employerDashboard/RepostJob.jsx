@@ -27,6 +27,7 @@ import {
 import useCountryStateOptions from "../../hooks/useCountryStateOptions";
 import { AutocompleteInput } from "../../components/forms/AutocompleteInput";
 import { OptionButtonGroup } from "../../components/forms/OptionButtonGroup";
+import { OptionButtonGroup } from "../../components/forms/OptionButtonGroup";
 import Loader from "../../components/ui/Loader";
 import {
   CURRENCY_OPTIONS,
@@ -34,6 +35,17 @@ import {
   currencyCodeFromLabel,
   currencyLabelFromCode,
 } from "../../data/jobTypeData";
+import {
+  WORK_MODE_OPTIONS,
+  JOB_TYPE_OPTIONS,
+  EXPERIENCE_LEVEL_OPTIONS,
+  DEFAULT_WORK_MODE,
+  DEFAULT_JOB_TYPE,
+  DEFAULT_EXPERIENCE_LEVEL,
+  normalizeWorkMode,
+  normalizeJobType,
+  normalizeExperienceLevel,
+} from "../../constants/jobVacancyOptions";
 import {
   WORK_MODE_OPTIONS,
   JOB_TYPE_OPTIONS,
@@ -70,13 +82,17 @@ const requirementsToText = (requirements) => {
 const emptyForm = {
   title: "",
   companyName: "",
+  companyName: "",
   industry: "",
+  jobType: DEFAULT_JOB_TYPE,
+  experienceLevel: DEFAULT_EXPERIENCE_LEVEL,
   jobType: DEFAULT_JOB_TYPE,
   experienceLevel: DEFAULT_EXPERIENCE_LEVEL,
   about: "",
   qualifications: "",
   responsibilities: "",
   requirements: "",
+  workMode: DEFAULT_WORK_MODE,
   workMode: DEFAULT_WORK_MODE,
   country: "",
   state: "",
@@ -124,7 +140,14 @@ const RepostJob = () => {
     return {
       title: data.title || "",
       companyName: data.companyName || data.company_name || "",
+      companyName: data.companyName || data.company_name || "",
       industry: data.industry || "",
+      jobType: normalizeJobType(
+        data.jobType || data.job_type || data.work_type,
+      ),
+      experienceLevel: normalizeExperienceLevel(
+        data.experienceLevel || data.experience_level,
+      ),
       jobType: normalizeJobType(
         data.jobType || data.job_type || data.work_type,
       ),
@@ -284,7 +307,10 @@ const RepostJob = () => {
     return {
       title: formData.title.trim(),
       companyName: formData.companyName.trim(),
+      companyName: formData.companyName.trim(),
       industry: formData.industry.trim(),
+      jobType: formData.jobType,
+      experienceLevel: formData.experienceLevel,
       jobType: formData.jobType,
       experienceLevel: formData.experienceLevel,
       about: formData.about?.trim() || "",
@@ -672,6 +698,26 @@ const RepostJob = () => {
                 </div>
 
                 <div>
+                  <label
+                    htmlFor="repost-job-company-name"
+                    className="block text-sm font-medium text-gray-700 mb-2"
+                  >
+                    Company Name{" "}
+                    <span className="font-normal text-gray-500">(optional)</span>
+                  </label>
+                  <input
+                    id="repost-job-company-name"
+                    type="text"
+                    placeholder="e.g., Bejite Technologies Ltd."
+                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-[#16730F] outline-none"
+                    value={formData.companyName}
+                    onChange={(e) =>
+                      handleFieldChange("companyName", e.target.value)
+                    }
+                  />
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Industry *
                   </label>
@@ -686,6 +732,30 @@ const RepostJob = () => {
                     staticOptions={INDUSTRY_SUGGESTIONS}
                   />
                 </div>
+
+                <OptionButtonGroup
+                  id="repost-job-type-group"
+                  label="Job Type"
+                  labelClassName="block text-sm font-medium text-gray-700 mb-2"
+                  options={JOB_TYPE_OPTIONS}
+                  value={formData.jobType}
+                  onChange={(value) => handleFieldChange("jobType", value)}
+                  columnsClass="grid-cols-2 sm:grid-cols-3"
+                  size="sm"
+                />
+
+                <OptionButtonGroup
+                  id="repost-job-experience-level-group"
+                  label="Experience Level"
+                  labelClassName="block text-sm font-medium text-gray-700 mb-2"
+                  options={EXPERIENCE_LEVEL_OPTIONS}
+                  value={formData.experienceLevel}
+                  onChange={(value) =>
+                    handleFieldChange("experienceLevel", value)
+                  }
+                  columnsClass="grid-cols-2 sm:grid-cols-3"
+                  size="sm"
+                />
 
                 <OptionButtonGroup
                   id="repost-job-type-group"
@@ -868,6 +938,17 @@ const RepostJob = () => {
                   </div>
                 </div>
 
+                <OptionButtonGroup
+                  id="repost-job-work-mode-group"
+                  label="Work Mode"
+                  required
+                  labelClassName="block text-sm font-medium text-gray-700 mb-2"
+                  options={WORK_MODE_OPTIONS}
+                  value={formData.workMode}
+                  onChange={(mode) => handleFieldChange("workMode", mode)}
+                  columnsClass="grid-cols-3"
+                  size="sm"
+                />
                 <OptionButtonGroup
                   id="repost-job-work-mode-group"
                   label="Work Mode"

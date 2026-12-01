@@ -13,6 +13,10 @@ import {
   isAlreadyAppliedError,
   useAppliedJobsStore,
 } from "../../store/useAppliedJobsStore";
+import {
+  isAlreadyAppliedError,
+  useAppliedJobsStore,
+} from "../../store/useAppliedJobsStore";
 
 const inputClass =
   "w-full border border-gray-200 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base focus:ring-2 focus:ring-[#16730F] outline-none";
@@ -27,6 +31,8 @@ const getStoredUser = () => {
   }
 };
 
+export const ApplicationForm = ({ job, onBack, onSubmit, onAlreadyApplied }) => {
+  const markJobApplied = useAppliedJobsStore((state) => state.markJobApplied);
 export const ApplicationForm = ({ job, onBack, onSubmit, onAlreadyApplied }) => {
   const markJobApplied = useAppliedJobsStore((state) => state.markJobApplied);
   const fileInputRef = useRef(null);
@@ -117,9 +123,15 @@ export const ApplicationForm = ({ job, onBack, onSubmit, onAlreadyApplied }) => 
       }
 
       markJobApplied(job.id, { applicationMethod });
+      markJobApplied(job.id, { applicationMethod });
       onSubmit?.(response.data);
     } catch (error) {
       console.error("Application submit error:", error);
+      if (isAlreadyAppliedError(error)) {
+        markJobApplied(job.id);
+        onAlreadyApplied?.();
+        return;
+      }
       if (isAlreadyAppliedError(error)) {
         markJobApplied(job.id);
         onAlreadyApplied?.();

@@ -13,8 +13,10 @@ import {
   FaInstagram,
   FaUser,
   FaCheckCircle,
+  FaCheckCircle,
 } from "react-icons/fa";
 import { MdLocationOn, MdWork } from "react-icons/md";
+import { toast } from "react-toastify";
 import { toast } from "react-toastify";
 import { formatTimeRemaining, formatSalary } from "../../utils/checksFormat";
 import { profilePhotoUrl } from "../../utils/profilePhotoUrl";
@@ -33,10 +35,24 @@ import {
   useAppliedJobsStore,
   useIsJobApplied,
 } from "../../store/useAppliedJobsStore";
+import {
+  formatExperienceLevelBadge,
+  formatExperienceLevelLabel,
+} from "../../constants/jobVacancyOptions";
+import {
+  useAppliedJobsStore,
+  useIsJobApplied,
+} from "../../store/useAppliedJobsStore";
 
 const JOB_DETAIL_LIST_CLASS =
   "list-disc list-outside pl-5 space-y-1.5 sm:space-y-2 text-sm sm:text-base text-gray-700 break-words";
 
+export const JobDetailsModal = ({
+  job,
+  onClose,
+  onApply,
+  hasApplied: hasAppliedProp = false,
+}) => {
 export const JobDetailsModal = ({
   job,
   onClose,
@@ -50,10 +66,14 @@ export const JobDetailsModal = ({
   const storedApplied = useIsJobApplied(job);
   const markJobApplied = useAppliedJobsStore((state) => state.markJobApplied);
   const isApplied = Boolean(hasAppliedProp || storedApplied);
+  const storedApplied = useIsJobApplied(job);
+  const markJobApplied = useAppliedJobsStore((state) => state.markJobApplied);
+  const isApplied = Boolean(hasAppliedProp || storedApplied);
 
   const salary = formatSalary(job);
   const requirements = formatStoredRequirements(job?.requirements);
   const timeRemaining = formatTimeRemaining(job.expiresAt);
+  const companyNameDisplay = job.company || job.companyName || "Company";
   const companyNameDisplay = job.company || job.companyName || "Company";
   const companyLogoSrc = profilePhotoUrl(
     job.recruiterProfilePhoto || job.companyLogo,
@@ -70,6 +90,7 @@ export const JobDetailsModal = ({
   const PosterIcon = isIndividualPoster ? FaUser : FaBuilding;
 
   const handleApplyClick = () => {
+    if (isApplied) return;
     if (isApplied) return;
     if (hasExternalApplication) {
       window.open(job.applicationUrl, "_blank", "noopener,noreferrer");
@@ -145,6 +166,9 @@ export const JobDetailsModal = ({
           <span className="font-medium text-right">
             {formatExperienceLevelLabel(job.experienceLevel) || "—"}
           </span>
+          <span className="font-medium text-right">
+            {formatExperienceLevelLabel(job.experienceLevel) || "—"}
+          </span>
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-gray-600 shrink-0">Industry:</span>
@@ -164,6 +188,21 @@ export const JobDetailsModal = ({
     </div>
   );
 
+  const applyCtaCard = isApplied ? (
+    <div
+      data-testid="job-applied-cta-card"
+      className="bg-emerald-50/70 rounded-2xl p-4 sm:p-5 border border-[#16730F]/20"
+    >
+      <div className="flex items-center gap-2 font-semibold text-[#16730F] mb-1.5 text-sm sm:text-base">
+        <FaCheckCircle className="shrink-0" />
+        <span>Application Submitted</span>
+      </div>
+      <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
+        You have already applied for this position. The recruiter will reach out
+        if you&apos;re shortlisted.
+      </p>
+    </div>
+  ) : (
   const applyCtaCard = isApplied ? (
     <div
       data-testid="job-applied-cta-card"
@@ -242,6 +281,24 @@ export const JobDetailsModal = ({
                     {hasExternalApplication && <FaExternalLinkAlt size={12} />}
                   </button>
                 )}
+                {isApplied ? (
+                  <span
+                    data-testid="job-applied-badge-header"
+                    className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-50 text-[#16730F] border border-[#16730F]/25 px-4 sm:px-5 py-2 rounded-xl font-semibold text-sm sm:text-base select-none"
+                  >
+                    <FaCheckCircle className="shrink-0" />
+                    Applied
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleApplyClick}
+                    className="hidden sm:inline-flex items-center gap-2 bg-[#16730F] text-white px-4 sm:px-6 py-2 rounded-xl font-semibold hover:bg-[#145A0C] transition text-sm sm:text-base"
+                  >
+                    {applyLabel}
+                    {hasExternalApplication && <FaExternalLinkAlt size={12} />}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -253,10 +310,12 @@ export const JobDetailsModal = ({
                       <img
                         src={companyLogoSrc}
                         alt={companyNameDisplay}
+                        alt={companyNameDisplay}
                         className="w-full h-full object-cover"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#16730F] to-[#1A3E32] text-white font-bold text-lg sm:text-2xl">
+                        {companyNameDisplay.charAt(0)}
                         {companyNameDisplay.charAt(0)}
                       </div>
                     )}
@@ -279,6 +338,7 @@ export const JobDetailsModal = ({
                       <span className="flex items-center gap-1 min-w-0">
                         <PosterIcon className="shrink-0 text-[#16730F]" />
                         <span className="truncate">{companyNameDisplay}</span>
+                        <span className="truncate">{companyNameDisplay}</span>
                       </span>
                       <span className="flex items-center gap-1 min-w-0">
                         <MdLocationOn className="shrink-0 text-[#16730F]" />
@@ -288,6 +348,18 @@ export const JobDetailsModal = ({
                         <MdWork className="shrink-0 text-[#16730F]" />
                         {job.workMode}
                       </span>
+                      {job.jobType && (
+                        <span className="flex items-center gap-1">
+                          <FaBriefcase className="shrink-0 text-[#16730F]" />
+                          {job.jobType}
+                        </span>
+                      )}
+                      {job.experienceLevel && (
+                        <span className="flex items-center gap-1">
+                          <FaGraduationCap className="shrink-0 text-[#16730F]" />
+                          {formatExperienceLevelBadge(job.experienceLevel)}
+                        </span>
+                      )}
                       {job.jobType && (
                         <span className="flex items-center gap-1">
                           <FaBriefcase className="shrink-0 text-[#16730F]" />
@@ -509,16 +581,19 @@ export const JobDetailsModal = ({
                           <img
                             src={companyLogoSrc}
                             alt={companyNameDisplay}
+                            alt={companyNameDisplay}
                             className="w-full h-full object-cover"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#16730F] to-[#1A3E32] text-white font-bold text-xl sm:text-2xl">
+                            {companyNameDisplay.charAt(0)}
                             {companyNameDisplay.charAt(0)}
                           </div>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <h2 className="text-lg sm:text-2xl font-bold break-words">
+                          {companyNameDisplay}
                           {companyNameDisplay}
                         </h2>
                         <p className="text-sm text-gray-600 mt-0.5">
@@ -653,6 +728,24 @@ export const JobDetailsModal = ({
                   {hasExternalApplication && <FaExternalLinkAlt size={12} />}
                 </button>
               )}
+              {isApplied ? (
+                <div
+                  data-testid="job-applied-badge-mobile"
+                  className="w-full bg-emerald-50 text-[#16730F] border border-[#16730F]/25 py-3 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 select-none"
+                >
+                  <FaCheckCircle />
+                  Applied
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleApplyClick}
+                  className="w-full bg-[#16730F] text-white py-3 rounded-xl font-semibold hover:bg-[#145A0C] transition text-sm inline-flex items-center justify-center gap-2"
+                >
+                  {applyLabel}
+                  {hasExternalApplication && <FaExternalLinkAlt size={12} />}
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -663,8 +756,15 @@ export const JobDetailsModal = ({
               onSubmit={() => {
                 markJobApplied(job.id);
                 onApply?.(job);
+                markJobApplied(job.id);
+                onApply?.(job);
                 setIsApplying(false);
                 onClose();
+              }}
+              onAlreadyApplied={() => {
+                markJobApplied(job.id);
+                toast.info("You have already applied for this position.");
+                setIsApplying(false);
               }}
               onAlreadyApplied={() => {
                 markJobApplied(job.id);

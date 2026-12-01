@@ -185,4 +185,3 @@ export const useAppliedJobRecord = (jobOrId, userKey = null) => {
     jobId ? state.appliedByScope[scope]?.[jobId] || null : null,
   );
 };
-
