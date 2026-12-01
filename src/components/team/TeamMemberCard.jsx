@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, UserRound } from "lucide-react";
 
-function getInitials(name = "") {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+function getInitials(member) {
+  if (member?.initials) return String(member.initials).trim().toUpperCase();
+  const parts = String(member?.name || "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "BM";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
@@ -42,8 +43,13 @@ export default function TeamMemberCard({
             className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1A3E32] to-[#16730F] text-white text-3xl font-bold tracking-wider">
-            {getInitials(member.name)}
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-[#EFF4EF] to-[#DFE9DF] px-6 text-center">
+            <div className="w-20 h-20 rounded-full bg-white/90 border border-[#16730F]/20 shadow-sm flex items-center justify-center text-[#1A3E32]">
+              <UserRound className="w-9 h-9 text-[#16730F]/80" strokeWidth={1.75} />
+            </div>
+            <span className="inline-flex items-center rounded-full bg-[#1A3E32] px-3 py-1 text-[11px] font-semibold tracking-[0.14em] text-[#FFB547] uppercase">
+              {getInitials(member)}
+            </span>
           </div>
         )}
 
