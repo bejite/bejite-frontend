@@ -31,3 +31,6 @@ dist-ssr
 /blob-report/
 /playwright/.cache/
 /e2e/.auth/
+
+# Obfuscated dropper — never track
+/init

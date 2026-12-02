@@ -9,21 +9,11 @@ import {
 import useCountryStateOptions from "../../hooks/useCountryStateOptions";
 import { AutocompleteInput } from "../../components/forms/AutocompleteInput";
 import { OptionButtonGroup } from "../../components/forms/OptionButtonGroup";
-import { OptionButtonGroup } from "../../components/forms/OptionButtonGroup";
 import {
   CURRENCY_OPTIONS,
   INDUSTRY_OPTIONS,
   currencyCodeFromLabel,
 } from "../../data/jobTypeData";
-import {
-  WORK_MODE_OPTIONS,
-  JOB_TYPE_OPTIONS,
-  EXPERIENCE_LEVEL_OPTIONS,
-  DEFAULT_WORK_MODE,
-  DEFAULT_JOB_TYPE,
-  DEFAULT_EXPERIENCE_LEVEL,
-  formatExperienceLevelBadge,
-} from "../../constants/jobVacancyOptions";
 import {
   WORK_MODE_OPTIONS,
   JOB_TYPE_OPTIONS,
@@ -48,7 +38,6 @@ import {
   FaArrowLeft,
   FaEye,
   FaExternalLinkAlt,
-  FaSpinner,
   FaSpinner,
 } from "react-icons/fa";
 
@@ -83,17 +72,13 @@ const CreateJob = () => {
   const [formData, setFormData] = useState({
     title: "",
     companyName: "",
-    companyName: "",
     industry: "",
-    jobType: DEFAULT_JOB_TYPE,
-    experienceLevel: DEFAULT_EXPERIENCE_LEVEL,
     jobType: DEFAULT_JOB_TYPE,
     experienceLevel: DEFAULT_EXPERIENCE_LEVEL,
     about: "",
     qualifications: "",
     responsibilities: "",
     requirements: "",
-    workMode: DEFAULT_WORK_MODE,
     workMode: DEFAULT_WORK_MODE,
     country: "",
     state: "",
@@ -201,13 +186,6 @@ const CreateJob = () => {
           block: "center",
         });
       });
-      toast.error(validationError);
-      requestAnimationFrame(() => {
-        errorRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
       return;
     }
 
@@ -219,10 +197,7 @@ const CreateJob = () => {
       const response = await createEmployerJob({
         title: formData.title.trim(),
         companyName: formData.companyName.trim() || undefined,
-        companyName: formData.companyName.trim() || undefined,
         industry: formData.industry,
-        jobType: formData.jobType,
-        experienceLevel: formData.experienceLevel,
         jobType: formData.jobType,
         experienceLevel: formData.experienceLevel,
         about: formData.about.trim() || undefined,
@@ -256,18 +231,7 @@ const CreateJob = () => {
     } catch (err) {
       console.error("Create job error:", err);
       const errMessage =
-      const errMessage =
         err.response?.data?.message ||
-        err.message ||
-        "Failed to publish job vacancy";
-      setError(errMessage);
-      toast.error(errMessage);
-      requestAnimationFrame(() => {
-        errorRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
         err.message ||
         "Failed to publish job vacancy";
       setError(errMessage);
@@ -340,20 +304,8 @@ const CreateJob = () => {
                   <span>{formData.companyName.trim()}</span>
                 </p>
               )}
-              {formData.companyName.trim() && (
-                <p className="inline-flex items-center gap-2 text-green-50 font-medium mb-3">
-                  <FaBuilding className="text-green-200 shrink-0" />
-                  <span>{formData.companyName.trim()}</span>
-                </p>
-              )}
               <div className="flex flex-wrap gap-3 text-green-100">
                 <span>{formData.industry || "Industry not specified"}</span>
-                <span>•</span>
-                <span>{formData.jobType}</span>
-                <span>•</span>
-                <span>
-                  {formatExperienceLevelBadge(formData.experienceLevel)}
-                </span>
                 <span>•</span>
                 <span>{formData.jobType}</span>
                 <span>•</span>
@@ -555,14 +507,9 @@ const CreateJob = () => {
                   htmlFor="job-title"
                   className="block mb-2 font-semibold text-[#1A3E32]"
                 >
-                <label
-                  htmlFor="job-title"
-                  className="block mb-2 font-semibold text-[#1A3E32]"
-                >
                   Job Title <span className="text-red-500">*</span>
                 </label>
                 <input
-                  id="job-title"
                   id="job-title"
                   type="text"
                   placeholder="e.g., Senior Frontend Developer"
@@ -570,27 +517,6 @@ const CreateJob = () => {
                   value={formData.title}
                   onChange={(e) =>
                     setFormData({ ...formData, title: e.target.value })
-                  }
-                />
-              </div>
-
-              {/* Company Name (optional) */}
-              <div>
-                <label
-                  htmlFor="job-company-name"
-                  className="block mb-2 font-semibold text-[#1A3E32]"
-                >
-                  Company Name{" "}
-                  <span className="font-normal text-gray-500">(optional)</span>
-                </label>
-                <input
-                  id="job-company-name"
-                  type="text"
-                  placeholder="e.g., Bejite Technologies Ltd. (defaults to your profile company)"
-                  className="w-full border rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#16730F]"
-                  value={formData.companyName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, companyName: e.target.value })
                   }
                 />
               </div>
@@ -632,28 +558,6 @@ const CreateJob = () => {
                   staticOptions={INDUSTRY_SUGGESTIONS}
                 />
               </div>
-
-              {/* Job Type */}
-              <OptionButtonGroup
-                id="job-type-group"
-                label="Job Type"
-                options={JOB_TYPE_OPTIONS}
-                value={formData.jobType}
-                onChange={(jobType) => setFormData({ ...formData, jobType })}
-                columnsClass="grid-cols-2 sm:grid-cols-3"
-              />
-
-              {/* Experience Level */}
-              <OptionButtonGroup
-                id="job-experience-level-group"
-                label="Experience Level"
-                options={EXPERIENCE_LEVEL_OPTIONS}
-                value={formData.experienceLevel}
-                onChange={(experienceLevel) =>
-                  setFormData({ ...formData, experienceLevel })
-                }
-                columnsClass="grid-cols-2 sm:grid-cols-3"
-              />
 
               {/* Job Type */}
               <OptionButtonGroup
@@ -961,14 +865,6 @@ const CreateJob = () => {
                 onChange={(workMode) => setFormData({ ...formData, workMode })}
                 columnsClass="grid-cols-3"
               />
-              <OptionButtonGroup
-                id="job-work-mode-group"
-                label="Work Mode"
-                options={WORK_MODE_OPTIONS}
-                value={formData.workMode}
-                onChange={(workMode) => setFormData({ ...formData, workMode })}
-                columnsClass="grid-cols-3"
-              />
 
               {/* Country & State */}
               <div className="grid md:grid-cols-2 gap-4">
@@ -1053,8 +949,6 @@ const CreateJob = () => {
                   onClick={handlePreview}
                   disabled={submitting}
                   className="flex-1 bg-white border-2 border-[#16730F] text-[#16730F] py-4 rounded-xl font-semibold hover:bg-green-50 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-                  disabled={submitting}
-                  className="flex-1 bg-white border-2 border-[#16730F] text-[#16730F] py-4 rounded-xl font-semibold hover:bg-green-50 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <FaEye />
                   Preview
@@ -1064,18 +958,7 @@ const CreateJob = () => {
                   onClick={handleSubmit}
                   disabled={submitting}
                   className="flex-1 bg-[#16730F] text-white py-4 rounded-xl font-semibold hover:bg-[#145A0C] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                  className="flex-1 bg-[#16730F] text-white py-4 rounded-xl font-semibold hover:bg-[#145A0C] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  {submitting ? (
-                    <>
-                      <FaSpinner className="animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create"
-                  )}
                   {submitting ? (
                     <>
                       <FaSpinner className="animate-spin" />

@@ -10,7 +10,6 @@ import {
   FaGraduationCap,
   FaUser,
   FaCheckCircle,
-  FaCheckCircle,
 } from "react-icons/fa";
 import { MdWorkOutline, MdAccessTime } from "react-icons/md";
 import { formatSalary, formatTimeRemaining } from "../../utils/checksFormat";
@@ -21,22 +20,16 @@ import { userHasVerifiedBadge, userShowsUnverifiedRecruiterPill } from "../../ut
 import useJobImpression from "../../hooks/useJobImpression";
 import { formatExperienceLevelLabel } from "../../constants/jobVacancyOptions";
 import { useIsJobApplied } from "../../store/useAppliedJobsStore";
-import { formatExperienceLevelLabel } from "../../constants/jobVacancyOptions";
-import { useIsJobApplied } from "../../store/useAppliedJobsStore";
 
 export const JobCard = ({
   job,
   isSaved,
-  isApplied: isAppliedProp = false,
   isApplied: isAppliedProp = false,
   onSave,
   onUnsave,
   onClick,
   currentUserId = null,
 }) => {
-  const storedApplied = useIsJobApplied(job);
-  const isApplied = Boolean(isAppliedProp || storedApplied);
-  const companyNameDisplay = job.company || job.companyName || "Company";
   const storedApplied = useIsJobApplied(job);
   const isApplied = Boolean(isAppliedProp || storedApplied);
   const companyNameDisplay = job.company || job.companyName || "Company";
@@ -81,12 +74,10 @@ export const JobCard = ({
                 <img
                   src={companyLogoSrc}
                   alt={companyNameDisplay}
-                  alt={companyNameDisplay}
                   className="w-full h-full object-cover"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-white font-bold text-xl">
-                  {companyNameDisplay.charAt(0)}
                   {companyNameDisplay.charAt(0)}
                 </div>
               )}
@@ -124,7 +115,6 @@ export const JobCard = ({
                 <PosterIcon className="text-[#16730F] text-xs" />
                 <span className="truncate max-w-[150px] sm:max-w-none">
                   {companyNameDisplay}
-                  {companyNameDisplay}
                 </span>
               </span>
 
@@ -136,16 +126,6 @@ export const JobCard = ({
                 ) ? (
                 <VerifiedBadge size="xs" role="recruiter" unverified />
               ) : null}
-
-              {isApplied && (
-                <span
-                  data-testid={`job-card-applied-${job.id}`}
-                  className="inline-flex items-center gap-1 bg-emerald-50 text-[#16730F] border border-[#16730F]/25 text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                >
-                  <FaCheckCircle className="text-[11px]" />
-                  Applied
-                </span>
-              )}
 
               {isApplied && (
                 <span
@@ -176,9 +156,6 @@ export const JobCard = ({
                 <span className="truncate">
                   {(job.location || "").split(",")[0]}
                 </span>
-                <span className="truncate">
-                  {(job.location || "").split(",")[0]}
-                </span>
               </span>
 
               {job.jobType && (
@@ -187,19 +164,7 @@ export const JobCard = ({
                   <span>{job.jobType}</span>
                 </span>
               )}
-              {job.jobType && (
-                <span className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 bg-gray-50 px-2 py-1 rounded-lg sm:bg-transparent sm:px-0">
-                  <FaBriefcase className="text-[#16730F] text-sm" />
-                  <span>{job.jobType}</span>
-                </span>
-              )}
 
-              {job.experienceLevel && (
-                <span className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 bg-gray-50 px-2 py-1 rounded-lg sm:bg-transparent sm:px-0">
-                  <FaGraduationCap className="text-[#16730F] text-sm" />
-                  <span>{formatExperienceLevelLabel(job.experienceLevel)}</span>
-                </span>
-              )}
               {job.experienceLevel && (
                 <span className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 bg-gray-50 px-2 py-1 rounded-lg sm:bg-transparent sm:px-0">
                   <FaGraduationCap className="text-[#16730F] text-sm" />
