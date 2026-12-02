@@ -14,6 +14,7 @@ import { AutocompleteInput } from "../../components/forms/AutocompleteInput";
 import {
   JOB_TITLE_OPTIONS,
   INDUSTRY_OPTIONS,
+  JOB_LEVEL_OPTIONS,
   COUNTRY_OPTIONS,
   WORK_TYPE_OPTIONS,
   CURRENCY_OPTIONS,
@@ -50,6 +51,7 @@ const EMPTY_FORM = {
   jobseekerStatus: "",
   jobTitle: "",
   industry: "",
+  jobLevel: "",
   country: "",
   statePref: "",
   workType: "",
@@ -145,6 +147,10 @@ function JobType() {
                 ),
             jobTitle: data.job_title || "",
             industry: data.industry_sector || data.industry || "",
+            jobLevel: canonicalOption(
+              data.job_level || data.jobLevel || "",
+              JOB_LEVEL_OPTIONS,
+            ),
             country: canonicalOption(data.preferred_country, COUNTRY_OPTIONS),
             statePref: toTitleCaseWords(data.preferred_state || ""),
             workType: data.work_type || "",
@@ -232,6 +238,7 @@ function JobType() {
       recruiter_type: isRecruiter ? activeStatus : undefined,
       job_title: String(form.jobTitle).trim(),
       industry_sector: String(form.industry).trim(),
+      job_level: canonicalOption(form.jobLevel, JOB_LEVEL_OPTIONS),
       preferred_country: canonicalOption(form.country, COUNTRY_OPTIONS),
       preferred_state: canonicalOption(form.statePref, states),
       work_type: String(form.workType).trim(),
@@ -335,8 +342,8 @@ function JobType() {
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-4">
                   Role & industry
                 </h3>
-                <div className="flex flex-wrap gap-4 relative z-40">
-                  <div className="flex-1 min-w-[220px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-40">
+                  <div className="min-w-0">
                     <RecruiterSelect
                       label={statusLabel}
                       tooltip="Your current career status (e.g. Actively Looking, Open to Offers, Employed)"
@@ -348,7 +355,7 @@ function JobType() {
                       }`}
                     />
                   </div>
-                  <div className="flex-1 min-w-[220px]">
+                  <div className="min-w-0">
                     <FormLabel
                       label="JOB TITLE / YOUR ROLE"
                       tooltip="Your target job role or desired position"
@@ -362,7 +369,7 @@ function JobType() {
                       staticOptions={JOB_TITLE_OPTIONS}
                     />
                   </div>
-                  <div className="flex-1 min-w-[220px]">
+                  <div className="min-w-0">
                     <FormLabel
                       label="INDUSTRY / SECTOR"
                       tooltip="The industry or sector you want to work in (e.g. Technology, Finance, Healthcare)"
@@ -374,6 +381,17 @@ function JobType() {
                       formName="job-type"
                       fieldName="industry_sector"
                       staticOptions={INDUSTRY_OPTIONS}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <RecruiterSelect
+                      label="JOB LEVEL"
+                      tooltip="Your seniority or career level (e.g. Consultant, C-Suite, Executive, Mid-level, Beginner, Intern, Zero Experience)"
+                      value={form.jobLevel}
+                      onChange={updateField("jobLevel")}
+                      options={JOB_LEVEL_OPTIONS}
+                      placeholder="Select job level"
+                      searchable={false}
                     />
                   </div>
                 </div>

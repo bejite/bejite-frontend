@@ -7,8 +7,8 @@ export default {
         'nunito-regular': ['NunitoRegular', 'sans-serif'],
         'nunito-semi': ['NunitoSemi', 'sans-serif'],
         'nunito-bold': ['NunitoBold', 'sans-serif'],
-      }
+      },
     },
   },
-  plugins: []
+  plugins: [],
 };
