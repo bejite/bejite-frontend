@@ -1,45 +1,107 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AboutPageHeader from "../../components/AboutPageHeader";
+import {
+  TeamGrid,
+  TeamMemberBioModal,
+  TeamSectionHeader,
+} from "../../components/team";
 import { teamData } from "../../data/teamData";
 
+const ALL_TAB = "All";
+
 export default function Teams() {
+  const navigate = useNavigate();
+  const [activeDepartment, setActiveDepartment] = useState(ALL_TAB);
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
 
-  const data = teamData.map(member => (
-    <div key={member.id} className="flex flex-col items-center">
-      <div className="border-[#16730F] border-5 rounded-tl-[40px] border-b-0 w-[248px]">
-        <img src={member.image}
-          alt={member.name}
-          className="w-[248px] h-[286px] object-cover rounded-tl-[35px]"
-        />
-      </div>
-      <div className="relative">
-        <div className="bg-[#1A3E32] w-[248px] rounded-br-3xl p-2 relative z-20 text-center">
-          <p className="text-white text-sm">{member.name}</p>
-          <p className="text-[#FFB547] text-xs">{member.role}</p>
-        </div>
+  const departmentTabs = useMemo(() => {
+    const counts = new Map();
+    teamData.forEach((member) => {
+      if (member.department) {
+        counts.set(member.department, (counts.get(member.department) || 0) + 1);
+      }
+    });
 
-        <div className="w-[300px] sm:w-[325px] sm:h-[156px] bg-[#16730F] absolute top-0 -ml-6 sm:-ml-9 text-white text-xs text-center p-3">
-          <p className="mt-13">{member.description}</p>
-          <a href="#" className="font-extralight italic hover:text-[#FFB547]">
-            {member.connect}
-          </a>
-        </div>
-      </div>
-    </div>
-  ))
+    return [
+      { value: ALL_TAB, label: "All Team", count: teamData.length },
+      ...Array.from(counts.entries()).map(([dept, count]) => ({
+        value: dept,
+        label: dept,
+        count,
+      })),
+    ];
+  }, []);
+
+  const visibleMembers = useMemo(() => {
+    if (activeDepartment === ALL_TAB) return teamData;
+    return teamData.filter((member) => member.department === activeDepartment);
+  }, [activeDepartment]);
+
+  const selectedIndex = useMemo(
+    () => visibleMembers.findIndex((member) => member.id === selectedMemberId),
+    [visibleMembers, selectedMemberId]
+  );
+
+  const selectedMember =
+    selectedIndex >= 0 ? visibleMembers[selectedIndex] : null;
+
+  const handleTabChange = (nextTab) => {
+    setActiveDepartment(nextTab);
+    setSelectedMemberId(null);
+  };
+
+  const handlePrevMember = () => {
+    if (selectedIndex > 0) {
+      setSelectedMemberId(visibleMembers[selectedIndex - 1].id);
+    }
+  };
+
+  const handleNextMember = () => {
+    if (selectedIndex >= 0 && selectedIndex < visibleMembers.length - 1) {
+      setSelectedMemberId(visibleMembers[selectedIndex + 1].id);
+    }
+  };
+
+  const handleConnect = (member) => {
+    setSelectedMemberId(null);
+    if (member?.connectUrl) {
+      window.open(member.connectUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    navigate("/contact");
+  };
 
   return (
-    <>
+    <div className="min-h-screen bg-white flex flex-col">
       <AboutPageHeader headerText="TEAMS" />
-      <main className="bg-white p-3 mt-6">
-        <p className="font-semibold text-center"><span className="text-[#16730F]">TEAM</span> MEMBERS</p>
-        <p className="text-[#1A3E32] text-xs text-center">Behind Bejite is a passionate team of innovators, designers, and problem-solvers committed to reshaping the future of recruitment. We combine industry expertise with creativity and technology to make hiring and job seeking easier, faster, and more rewarding.</p>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 mt-10 gap-y-38 gap-x-8 mb-[100px]">
-          {data}
-        </div>
+      <main className="flex-1 bg-white">
+        <TeamSectionHeader
+          eyebrow="BEJITE LEADERSHIP & TEAM"
+          titlePrefix="Team"
+          titleHighlight="Members"
+          subtitle="Behind Bejite is a passionate team of innovators, designers, and problem-solvers committed to reshaping the future of recruitment. We combine industry expertise with creativity and technology to make hiring and job seeking easier, faster, and more rewarding."
+          tabs={departmentTabs}
+          activeTab={activeDepartment}
+          onTabChange={handleTabChange}
+        />
+
+        <TeamGrid
+          members={visibleMembers}
+          onSelectMember={(member) => setSelectedMemberId(member.id)}
+        />
       </main>
-    </>
 
-  )
+      <TeamMemberBioModal
+        member={selectedMember}
+        onClose={() => setSelectedMemberId(null)}
+        onPrev={handlePrevMember}
+        onNext={handleNextMember}
+        hasPrev={selectedIndex > 0}
+        hasNext={selectedIndex >= 0 && selectedIndex < visibleMembers.length - 1}
+        onConnect={handleConnect}
+      />
+    </div>
+  );
 }

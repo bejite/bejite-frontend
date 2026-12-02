@@ -2,13 +2,15 @@ import React from 'react';
 import { formatSalaryExpectation } from '../../utils/formatSalary';
 import { formatDisplayText } from '../../utils/displayFormatUtils';
 
-const PreferenceItem = ({ label, value }) => {
+const PreferenceItem = ({ label, value, preserveCase = false }) => {
   if (value == null || value === '') return null;
   return (
     <div className="rounded-lg border border-gray-100 bg-[#F9FAF8] px-4 py-3">
       <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</p>
       <p className="mt-1 text-sm font-semibold text-[#1A3E32]">
-        {formatDisplayText(value) ?? String(value)}
+        {preserveCase
+          ? String(value).trim()
+          : (formatDisplayText(value) ?? String(value))}
       </p>
     </div>
   );
@@ -25,6 +27,11 @@ const CandidateJobPreferences = ({ candidate }) => {
   const items = [
     { label: 'Job title', value: candidate.title },
     { label: 'Industry', value: candidate.industry },
+    {
+      label: 'Job level',
+      value: candidate.job_level || candidate.jobLevel,
+      preserveCase: true,
+    },
     { label: 'Preferred country', value: candidate.preferred_country },
     { label: 'Preferred state', value: candidate.preferred_state },
     { label: 'Work type', value: candidate.work_type },
@@ -45,7 +52,12 @@ const CandidateJobPreferences = ({ candidate }) => {
       <h2 className="text-xl font-semibold text-[#1A3E32] mb-4">Job preferences</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {items.map((item) => (
-          <PreferenceItem key={item.label} label={item.label} value={item.value} />
+          <PreferenceItem
+            key={item.label}
+            label={item.label}
+            value={item.value}
+            preserveCase={item.preserveCase}
+          />
         ))}
       </div>
     </div>
