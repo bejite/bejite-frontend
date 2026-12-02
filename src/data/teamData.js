@@ -12,7 +12,7 @@ export const teamData = [
     id: 2,
     name: "Arinze Macanthony",
     initials: "CTO",
-    image: null,
+    image: "/assets/images/teamimages/nUy4D.jpeg",
     role: "Chief Technology Officer",
     department: "Leadership",
     description: "Leading Bejite's technical vision, platform architecture, and engineering execution to deliver a fast, reliable, and scalable recruitment experience.",

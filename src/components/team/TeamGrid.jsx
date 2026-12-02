@@ -26,13 +26,17 @@ export default function TeamGrid({
 
   return (
     <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-7 gap-y-12">
+      <div className="flex flex-wrap justify-center gap-x-7 gap-y-12">
         {members.map((member) => (
-          <TeamMemberCard
+          <div
             key={member.id}
-            member={member}
-            onReadBio={onSelectMember}
-          />
+            className="w-full max-w-[18rem] sm:w-[calc((100%-1.75rem)/2)] sm:max-w-none lg:w-[calc((100%-3.5rem)/3)] xl:w-[calc((100%-5.25rem)/4)]"
+          >
+            <TeamMemberCard
+              member={member}
+              onReadBio={onSelectMember}
+            />
+          </div>
         ))}
       </div>
 
