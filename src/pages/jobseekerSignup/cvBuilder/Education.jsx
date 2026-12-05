@@ -37,7 +37,7 @@ const buildEducationApiPayload = (edu) => ({
 function Education() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { currentStep, isEditMode, cvData, getPath } = useOutletContext();
+  const { currentStep, isEditMode, cvData, getPath, refreshCvData } = useOutletContext();
   const [eduToDelete, setEduToDelete] = useState(null);
   const [deletingEdu, setDeletingEdu] = useState(false);
 
@@ -180,6 +180,7 @@ function Education() {
       const savedId = data?.data?.id;
       setAllEducation((prev) => [...prev, { ...newEntry, id: savedId }]);
       clearForm();
+      refreshCvData?.();
       toast.success("Education saved!");
     } catch (error) {
       console.error("Error saving education:", error);
@@ -501,6 +502,7 @@ function Education() {
               toast.success("Education deleted successfully!");
             }
             setAllEducation((prev) => prev.filter((_, i) => i !== idx));
+            refreshCvData?.();
             setEduToDelete(null);
           } catch (error) {
             console.error("Error deleting education:", error);

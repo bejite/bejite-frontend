@@ -5,8 +5,8 @@ import Input from '../components/ui/Input';
 import { toast } from 'react-toastify';
 import Loader from '../components/ui/Loader';
 import { useDispatch, useSelector } from 'react-redux';
-import { clearErrors } from '../features/auth/authSlice';
-import { clearAuthData } from '../utils/tokenManager';
+import { clearErrors, hydrateAuth, updateUser } from '../features/auth/authSlice';
+import { clearAuthData, storeTokens, storeUser } from '../utils/tokenManager';
 import axiosInstance from '../utils/axiosInstance';
 import Hyperlinks from '../components/Hyperlinks';
 
@@ -59,6 +59,37 @@ function SignUp() {
         password,
         confirmPassword,
       });
+
+      const accessToken =
+        data?.accessToken ||
+        data?.token ||
+        data?.data?.accessToken ||
+        data?.data?.token ||
+        null;
+      const refreshToken =
+        data?.refreshToken || data?.data?.refreshToken || null;
+      const responseUser =
+        data?.user ||
+        data?.confirmedUser ||
+        data?.data?.user ||
+        data?.data?.confirmedUser ||
+        null;
+
+      if (accessToken) {
+        storeTokens(accessToken, refreshToken);
+        const normalizedUser = {
+          ...(responseUser || {}),
+          firstName: responseUser?.firstName || firstName.trim(),
+          lastName: responseUser?.lastName || lastName.trim(),
+          email: responseUser?.email || trimmedEmail,
+        };
+        storeUser(normalizedUser);
+        dispatch(hydrateAuth());
+        dispatch(updateUser(normalizedUser));
+        toast.success(data?.message || 'Sign up successful! Welcome to Bejite.');
+        navigate('/news-feed', { replace: true });
+        return;
+      }
 
       clearAuthData();
       localStorage.removeItem('token');

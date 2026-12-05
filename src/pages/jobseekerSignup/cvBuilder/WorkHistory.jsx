@@ -170,7 +170,7 @@ const AutocompleteJobInput = ({ value, onChange, placeholder, suggestions, onAdd
 function WorkHistory() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { currentStep, isEditMode, cvData, getPath } = useOutletContext();
+  const { currentStep, isEditMode, cvData, getPath, refreshCvData } = useOutletContext();
   const [historyToDelete, setHistoryToDelete] = useState(null);
   const [deletingHistory, setDeletingHistory] = useState(false);
 
@@ -288,6 +288,7 @@ function WorkHistory() {
         const savedId = data?.data?.id;
         dispatch(addEntry({ ...newEntry, id: savedId }));
         clearForm();
+        refreshCvData?.();
         toast.success("Work history saved!");
       })
       .catch((err) => {
@@ -596,6 +597,7 @@ function WorkHistory() {
             } else {
               dispatch(removeEntryByIndex(idx));
             }
+            refreshCvData?.();
             setHistoryToDelete(null);
           } catch (err) {
             console.error("Error deleting work history:", err);

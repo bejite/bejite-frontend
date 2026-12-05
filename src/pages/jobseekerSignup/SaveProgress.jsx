@@ -19,8 +19,8 @@ function SaveProgress() {
   // Check if user is already logged in
   useEffect(() => {
     if (isAuthenticated()) {
-      // User is already logged in, redirect to post-page
-      navigate("/post-page");
+      // User is already logged in, redirect to news feed
+      navigate("/news-feed", { replace: true });
     }
   }, [navigate]);
 
@@ -63,7 +63,7 @@ function SaveProgress() {
           className={`w-full py-4 rounded-full text-white font-semibold transition shadow-md ${
             isDisabled ? SIGNUP_BTN_DISABLED : SIGNUP_BTN_ENABLED
           }`}
-          onClick={()=>navigate('/post-page')}
+          onClick={() => navigate("/news-feed", { replace: true })}
         >
           Login
         </button>

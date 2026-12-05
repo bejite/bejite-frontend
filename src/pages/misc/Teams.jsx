@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AboutPageHeader from "../../components/AboutPageHeader";
+import { PublicPageFooter } from "../../components/publicPages";
 import {
   TeamGrid,
   TeamMemberBioModal,
@@ -92,6 +93,8 @@ export default function Teams() {
           onSelectMember={(member) => setSelectedMemberId(member.id)}
         />
       </main>
+
+      <PublicPageFooter />
 
       <TeamMemberBioModal
         member={selectedMember}

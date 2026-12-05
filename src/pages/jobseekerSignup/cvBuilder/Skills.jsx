@@ -266,7 +266,7 @@ const CategorySelect = ({ value, onChange }) => {
 
 function Skills() {
   const navigate = useNavigate();
-  const { currentStep, isEditMode, cvData, getPath } = useOutletContext();
+  const { currentStep, isEditMode, cvData, getPath, refreshCvData } = useOutletContext();
   const [skillToDelete, setSkillToDelete] = useState(null);
   const [deletingSkill, setDeletingSkill] = useState(false);
 
@@ -379,6 +379,7 @@ function Skills() {
         setSkillSuggestionsList((prev) => [...prev, skillsData.skillSector]);
       }
       clearForm();
+      refreshCvData?.();
       toast.success("Skill saved!");
     } catch (err) {
       console.error("Error saving skill:", err);
@@ -666,6 +667,7 @@ function Skills() {
               toast.success("Skill deleted successfully!");
             }
             setAllSkill((prev) => prev.filter((_, i) => i !== idx));
+            refreshCvData?.();
             setSkillToDelete(null);
           } catch (err) {
             console.error("Error deleting skill:", err);
