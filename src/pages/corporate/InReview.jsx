@@ -2,16 +2,14 @@ import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from "../../components/Header";
 import { SIGNUP_BTN_ENABLED } from "../../constants/signupTheme";
-import { isAuthenticated } from "../../utils/tokenManager";
 
 const CoperateInReview = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isIndividual = location.pathname.includes("individual");
-  const authenticated = isAuthenticated();
 
   const handleContinue = () => {
-    navigate(authenticated ? "/news-feed" : "/", { replace: true });
+    navigate("/");
   };
 
   return (
@@ -52,7 +50,7 @@ const CoperateInReview = () => {
             className={`w-full sm:w-1/2 text-white text-base sm:text-lg py-3 sm:py-4 rounded-full shadow-md font-semibold ${SIGNUP_BTN_ENABLED}`}
             onClick={handleContinue}
           >
-            {authenticated ? "Go to News Feed" : "Proceed to Login"}
+            Proceed to Login
           </button>
         </div>
       </div>

@@ -142,10 +142,17 @@ const EmployerOpt = () => {
                 mode: normalizedUser.mode || mode,
             };
 
-            navigate('/news-feed', {
-                state: navState,
-                replace: true,
-            });
+            if (mode === 'individual') {
+                console.log('[EmployerOpt] Navigating to individual basic-details with state:', navState);
+                navigate('/individual/basic-details', {
+                    state: navState,
+                });
+            } else if (mode === 'corporate') {
+                console.log('[EmployerOpt] Navigating to corporate basic-details with state:', navState);
+                navigate('/corporate/basic-details', {
+                    state: navState,
+                });
+            }
 
         } catch (error) {
             console.error("Complete signup error:", error);

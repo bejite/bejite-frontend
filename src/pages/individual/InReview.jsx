@@ -1,7 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "../../components/Header";
-import { isAuthenticated } from "../../utils/tokenManager";
 
 import { SIGNUP_BTN_ENABLED } from "../../constants/signupTheme";
 
@@ -10,10 +9,9 @@ const btnPrimary =
 
 const InReview = () => {
   const navigate = useNavigate();
-  const authenticated = isAuthenticated();
 
   const handleContinue = () => {
-    navigate(authenticated ? "/news-feed" : "/", { replace: true });
+    navigate("/");
   };
 
   return (
@@ -42,7 +40,7 @@ const InReview = () => {
             className={btnPrimary}
             onClick={handleContinue}
           >
-            {authenticated ? "Go to News Feed" : "Proceed to Login"}
+            Proceed to Login
           </button>
         </div>
       </main>

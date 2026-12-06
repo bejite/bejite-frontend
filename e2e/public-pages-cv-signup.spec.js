@@ -165,7 +165,7 @@ test.describe("Public editorial pages, CV counter, and signup -> news-feed", () 
     await expect(page.getByTestId("cv-completion-pill")).toContainText("CV 90%");
   });
 
-  test("redirects employer signup completion directly to /news-feed", async ({
+  test("redirects corporate employer selection to /corporate/basic-details", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -215,6 +215,8 @@ test.describe("Public editorial pages, CV counter, and signup -> news-feed", () 
           user: {
             id: "emp-99",
             email: "employer@example.com",
+            firstName: "Ada",
+            lastName: "Okafor",
             role: "recruiter",
             mode: "corporate",
             profileCompleted: false,
@@ -229,6 +231,81 @@ test.describe("Public editorial pages, CV counter, and signup -> news-feed", () 
     await expect(page.getByText("As an Employer")).toBeVisible();
     await page.getByText("Corporate").click();
 
-    await expect(page).toHaveURL(/\/news-feed(?:\?|$)/);
+    await expect(page).toHaveURL(/\/corporate\/basic-details(?:\?|$)/);
+    await expect(page.getByText("Basic Details").first()).toBeVisible({
+      timeout: 35_000,
+    });
+  });
+
+  test("redirects individual recruiter selection to /individual/basic-details", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("accessToken", "signup-session-token");
+      localStorage.setItem("authToken", "signup-session-token");
+    });
+
+    await page.route("**/auth/complete-signup", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          message: "Registration successful",
+          accessToken: "completed-individual-token",
+          user: {
+            id: "emp-100",
+            email: "recruiter@example.com",
+            firstName: "John",
+            lastName: "Doe",
+            role: "recruiter",
+            mode: "individual",
+          },
+        }),
+      });
+    });
+
+    await page.route("**/api/**", async (route) => {
+      const type = route.request().resourceType();
+      if (type !== "xhr" && type !== "fetch") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true, data: [] }),
+      });
+    });
+
+    await page.route("**/auth/me", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          user: {
+            id: "emp-100",
+            email: "recruiter@example.com",
+            firstName: "John",
+            lastName: "Doe",
+            role: "recruiter",
+            mode: "individual",
+            profileCompleted: false,
+          },
+        }),
+      });
+    });
+
+    await page.goto(
+      "/employer-option?email=recruiter%40example.com&role=recruiter",
+    );
+    await expect(page.getByText("As an Employer")).toBeVisible();
+    await page.getByText("Individual").click();
+
+    await expect(page).toHaveURL(/\/individual\/basic-details(?:\?|$)/);
+    await expect(page.getByText("Basic Details").first()).toBeVisible({
+      timeout: 35_000,
+    });
   });
 });
