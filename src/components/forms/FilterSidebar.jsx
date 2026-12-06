@@ -100,6 +100,28 @@ export const FilterSidebar = ({
               </label>
             );
           })}
+          {jobTypes.map((type) => {
+            const typeValue = typeof type === "string" ? type : type.value;
+            const typeLabel = typeof type === "string" ? type : type.label;
+            return (
+              <label
+                key={typeValue}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedJobType === typeValue}
+                  onChange={() =>
+                    onJobTypeChange(
+                      selectedJobType === typeValue ? "" : typeValue,
+                    )
+                  }
+                  className="w-4 h-4 text-[#16730F] rounded"
+                />
+                <span className="text-sm text-gray-600">{typeLabel}</span>
+              </label>
+            );
+          })}
         </div>
       </div>
 
@@ -108,6 +130,28 @@ export const FilterSidebar = ({
           Experience Level
         </h4>
         <div className="space-y-2">
+          {experienceLevels.map((level) => {
+            const levelValue = typeof level === "string" ? level : level.value;
+            const levelLabel = typeof level === "string" ? level : level.label;
+            return (
+              <label
+                key={levelValue}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedExperienceLevel === levelValue}
+                  onChange={() =>
+                    onExperienceLevelChange(
+                      selectedExperienceLevel === levelValue ? "" : levelValue,
+                    )
+                  }
+                  className="w-4 h-4 text-[#16730F] rounded"
+                />
+                <span className="text-sm text-gray-600">{levelLabel}</span>
+              </label>
+            );
+          })}
           {experienceLevels.map((level) => {
             const levelValue = typeof level === "string" ? level : level.value;
             const levelLabel = typeof level === "string" ? level : level.label;
