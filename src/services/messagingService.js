@@ -51,7 +51,9 @@ const messagingService = {
       const response = await axiosInstance.get('/api/connections/search', {
         params: { q: query, limit, offset }
       });
-      return filterAdminUsersFromSearch(response.data.users || []);
+      return filterAdminUsersFromSearch(
+        response.data?.users || response.data?.data || [],
+      );
     } catch (error) {
       console.error('Error searching users:', error);
       throw error;

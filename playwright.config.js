@@ -65,7 +65,7 @@ export default defineConfig({
     },
     {
       name: 'public',
-      testMatch: /(?:auth\.(?:signin|guard|jobconnection)|public-pages-cv-signup)\.spec\.js/,
+      testMatch: /(?:auth\.(?:signin|guard|jobconnection)|public-pages-cv-signup|connections-search-invite)\.spec\.js/,
       use: { ...devices['Desktop Chrome'] },
     },
     {

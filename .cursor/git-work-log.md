@@ -1,5 +1,43 @@
 # Git Work Log
 
+## 2026-12-06 23:38 (WAT) — Add multi-criteria connections search and subscription-gated recruiter interview invitations
+
+- **Repo**: `bejite-frontend` (branch: `dev.emma`)
+- **Summary**: Upgraded the Connections page so all users can search connections and discover peers by job title, state/location, school/institution, skills, and natural phrases (such as "Frontend Developer in Lagos"), fixed the `/api/connections/search` `{ data: [...] }` payload handling bug, and enabled recruiters to invite candidates for interviews exclusively when searched from their own connections/followers and holding an active paid subscription.
+- **Changed**: `src/utils/connectionSearch.js`, `src/utils/connectionSearch.test.js`, `src/utils/recruiterSubscription.js`, `src/utils/recruiterSubscription.test.js`, `src/services/connectionsApi.js`, `src/services/followsApi.js`, `src/services/messagingService.js`, `src/components/NewsFeedHeader.jsx`, `src/components/connections/ConnectionSearchBar.jsx`, `src/components/connections/SubscriptionRequiredModal.jsx`, `src/components/connections/ConnectionCard.jsx`, `src/components/connections/ConnectionList.jsx`, `src/components/connections/RequestCard.jsx`, `src/components/connections/RequestList.jsx`, `src/components/connections/index.js`, `src/components/candidate-search-page/InterviewInviteModal.jsx`, `src/pages/Connections.jsx`, `e2e/connections-search-invite.spec.js`, `playwright.config.js`.
+- **Conventional type** (for next commit): `feat` + scope `connections`
+
+### Proposed Commit Message
+
+```
+feat(connections): add multi-field connection search and subscription-gated recruiter interview invites
+
+Users previously could only search connections by name or email, and
+searching by job title or location returned empty results because the
+frontend missed the live search response format and lacked CV profile
+metadata on connection rows. Recruiters also needed a safe way to invite
+candidates found inside their connections only when subscribed.
+
+- Added natural-phrase and structured filtering on the Connections page
+  so users can search by job title, state/location, school/institution,
+  and skills (for example "Frontend Developer in Lagos" or "Growth
+  Marketer"), backed by session-cached CV metadata enrichment and
+  multi-source People discovery search.
+- Fixed `/api/connections/search` response handling to read both `data`
+  and `users` payloads and stopped firing discovery search requests when
+  viewing Followers or My Network.
+- Added connection-scoped, subscription-gated recruiter interview
+  invitations: recruiters only see "Invite for Interview" for eligible
+  candidates searched from their own connections or followers, and
+  unsubscribed recruiters are prompted with a subscription modal linking
+  to plans while subscribed recruiters open the interview invite flow.
+- Added unit tests and Playwright end-to-end coverage for multi-field
+  search, People discovery, and both subscribed and unsubscribed
+  recruiter invite flows.
+```
+
+---
+
 ## 2026-12-06 20:44 (WAT) — Restore recruiter setup redirects and scope news-feed signup redirect to jobseekers only
 
 - **Repo**: `bejite-frontend` (branch: `dev.emma`)

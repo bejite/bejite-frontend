@@ -10,6 +10,7 @@ const InterviewInviteModal = ({
   candidate,
   onSuccess,
   isReinvite = false,
+  onUpgrade,
 }) => {
   const [formData, setFormData] = useState({
     job_id: "",
@@ -25,6 +26,7 @@ const InterviewInviteModal = ({
   const [jobsLoading, setJobsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [requiresSubscription, setRequiresSubscription] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -100,6 +102,7 @@ const InterviewInviteModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setRequiresSubscription(false);
     setLoading(true);
 
     try {
@@ -153,10 +156,22 @@ const InterviewInviteModal = ({
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to send invitation");
+        const msg =
+          data.error || data.message || "Failed to send invitation";
+        const code = String(data.code || "").toUpperCase();
+        if (
+          response.status === 402 ||
+          (response.status === 403 &&
+            (code.includes("SUBSCRIPTION") ||
+              code.includes("PAYMENT") ||
+              /subscri|plan|upgrade/i.test(msg)))
+        ) {
+          setRequiresSubscription(true);
+        }
+        throw new Error(msg);
       }
 
       if (onSuccess) {
@@ -206,8 +221,12 @@ const InterviewInviteModal = ({
               </div>
               <div>
                 <p className="font-medium text-[#16730F]">{candidate.name}</p>
-                <p className="text-sm text-gray-600">{candidate.jobTitle}</p>
-                <p className="text-sm text-gray-500">{candidate.location}</p>
+                {candidate.jobTitle && (
+                  <p className="text-sm text-gray-600">{candidate.jobTitle}</p>
+                )}
+                {candidate.location && (
+                  <p className="text-sm text-gray-500">{candidate.location}</p>
+                )}
               </div>
             </div>
           </div>
@@ -215,8 +234,20 @@ const InterviewInviteModal = ({
 
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-              {error}
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm space-y-2">
+              <p>{error}</p>
+              {requiresSubscription && onUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    onUpgrade();
+                  }}
+                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#16730F] text-white text-xs font-semibold hover:bg-[#145a0c] transition-colors cursor-pointer"
+                >
+                  View Subscription Plans
+                </button>
+              )}
             </div>
           )}
 

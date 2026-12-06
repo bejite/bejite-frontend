@@ -7,32 +7,61 @@ import React, {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
-import NewsFeedHeader from "../components/NewsFeedHeader";
-import { ConnectionList, RequestList } from "../components/connections";
+import {
+  ConnectionList,
+  RequestList,
+  ConnectionSearchBar,
+  SubscriptionRequiredModal,
+} from "../components/connections";
+import InterviewInviteModal from "../components/candidate-search-page/InterviewInviteModal";
 import {
   FaUserFriends,
   FaUserPlus,
   FaClock,
-  FaSearch,
   FaSyncAlt,
   FaCheck,
   FaSpinner,
+  FaMapMarkerAlt,
+  FaGraduationCap,
+  FaCrown,
+  FaLock,
+  FaInfoCircle,
 } from "react-icons/fa";
 import { toast } from "react-toastify";
 import * as connectionsApi from "../services/connectionsApi";
 import * as followsApi from "../services/followsApi";
+import {
+  getSubscriptionStatus,
+  checkASEEligibility,
+} from "../services/paymentApi";
+import { getEmployerInterviewInvitations } from "../services/employerApi";
 import { getAuthorProfileImageUrl } from "../utils/profileImageUtils";
 import useSyncProfilePhoto from "../hooks/useSyncProfilePhoto";
 import NewsFeedLayout from "../components/layout/NewsFeedLayout";
-import { formatDisplayPersonName } from "../utils/personDisplayName";
+import {
+  formatDisplayPersonName,
+  formatDisplayRole,
+} from "../utils/personDisplayName";
 import DisplayNameWithBadge from "../components/DisplayNameWithBadge";
-import { filterAdminUsersFromSearch } from "../utils/filterAdminUsers";
-import { RecruiterSelect } from "../components/recruiter/recruiterOnboardingUi";
 import { getUser, storeUser, mergeAuthUsers } from "../utils/tokenManager";
 import {
   resolveRecruiterMode,
   isCorporateRecruiter,
 } from "../utils/recruiterProfilePaths";
+import {
+  EMPTY_CONNECTION_FILTERS,
+  hasActiveConnectionFilters,
+  matchesConnectionFilters,
+  normalizeConnectionProfile,
+  mergeEnrichedProfile,
+  mergeUniqueConnectionProfiles,
+  extractSearchUsersArray,
+} from "../utils/connectionSearch";
+import {
+  isRecruiterAccountRole,
+  resolveRecruiterSubscription,
+  canInviteConnectionCandidate,
+} from "../utils/recruiterSubscription";
 import axiosInstance from "../utils/axiosInstance";
 import { updateUser } from "../features/auth/authSlice";
 import Loader from "../components/ui/Loader";
@@ -48,48 +77,38 @@ const shuffleArray = (arr) => {
 
 const formatUserName = (user) => formatDisplayPersonName(user, "Unknown User");
 
-const transformDiscoverableUser = (user) => ({
-  id: user.id,
-  name: formatUserName(user),
-  firstName: user.firstName ?? user.first_name,
-  lastName: user.lastName ?? user.last_name,
-  email: user.email,
-  image: user.profilePhoto ?? user.profile_photo ?? user.image ?? null,
-  role: user.role,
-  jobTitle: user.jobTitle || user.job_title || null,
-  hasVerifiedBadge: Boolean(user?.hasVerifiedBadge),
-});
-
-const transformConnectionUser = (user, connectedAt) => ({
-  id: user?.id,
-  name: formatUserName(user),
-  firstName: user?.firstName ?? user?.first_name,
-  lastName: user?.lastName ?? user?.last_name,
-  email: user?.email,
-  connectedAt,
-  image: user?.profilePhoto ?? user?.profile_photo ?? user?.image ?? null,
-  role: user?.role,
-  jobTitle: user?.jobTitle || user?.job_title || null,
-  hasVerifiedBadge: Boolean(user?.hasVerifiedBadge),
-});
-
-const uniqueUsersById = (users) => {
-  const seen = new Set();
-  return (Array.isArray(users) ? users : []).filter((user) => {
-    const id = user?.id != null ? String(user.id) : "";
-    if (!id || seen.has(id)) return false;
-    seen.add(id);
-    return true;
+const toNormalizedUser = (rawUser, extra = {}) =>
+  normalizeConnectionProfile(rawUser, {
+    ...extra,
+    formatName: formatUserName,
   });
+
+const applyCachedEnrichment = (user, enrichedMap) => {
+  if (!user) return user;
+  const idKey = String(user.id);
+  const fromState = enrichedMap?.[idKey];
+  if (fromState) {
+    return mergeEnrichedProfile(user, fromState);
+  }
+  const cached = connectionsApi.getCachedEnrichedProfile(idKey);
+  if (cached) {
+    return mergeEnrichedProfile(user, cached);
+  }
+  return user;
 };
 
 const followersListState = (followersRes, fallbackPage, fallbackLimit) => {
-  const users = uniqueUsersById(followersRes?.users || []);
+  const rawUsers = extractSearchUsersArray(followersRes);
+  const normalized = mergeUniqueConnectionProfiles([
+    rawUsers
+      .map((u) => toNormalizedUser(u, { connectedAt: u.followedAt }))
+      .filter(Boolean),
+  ]);
   const pagination = followersRes?.pagination;
   return {
-    users,
+    users: normalized,
     meta: {
-      total: pagination?.total ?? users.length,
+      total: pagination?.total ?? normalized.length,
       pages: pagination?.pages ?? 1,
       page: pagination?.page ?? fallbackPage,
       limit: pagination?.limit ?? fallbackLimit,
@@ -97,32 +116,59 @@ const followersListState = (followersRes, fallbackPage, fallbackLimit) => {
   };
 };
 
+const MAX_VISIBLE_SKILLS = 3;
+
 const Connections = () => {
   useSyncProfilePhoto();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const reduxUser = useSelector((state) => state.auth?.user);
   const currentUser = useMemo(() => reduxUser || getUser(), [reduxUser]);
+
+  const isRecruiterViewer = useMemo(
+    () => isRecruiterAccountRole(currentUser),
+    [currentUser],
+  );
   const [isCorporateViewer, setIsCorporateViewer] = useState(() =>
     isCorporateRecruiter(currentUser),
   );
+
   const DEFAULT_PAGE_SIZE = 20;
   const [activeTab, setActiveTab] = useState(
     isCorporateRecruiter(currentUser) ? "followers" : "network",
   );
+
+  // Network / Followers data + unfiltered baseline cache for multi-field search
   const [connections, setConnections] = useState([]);
+  const [baselineNetworkUsers, setBaselineNetworkUsers] = useState([]);
+  const [enrichedProfilesById, setEnrichedProfilesById] = useState({});
+  const enrichedRequestedRef = useRef(new Set());
+  const fullBaselineFetchedRef = useRef(false);
+
+  // Requests & Discovery data
   const [incomingRequests, setIncomingRequests] = useState([]);
   const [outgoingRequests, setOutgoingRequests] = useState([]);
   const [discoverableUsers, setDiscoverableUsers] = useState([]);
   const [peopleSearchResults, setPeopleSearchResults] = useState(null);
   const [peopleSearchLoading, setPeopleSearchLoading] = useState(false);
+
+  // Loading & UI state
   const [loading, setLoading] = useState(true);
   const [networkLoading, setNetworkLoading] = useState(false);
   const [peopleLoading, setPeopleLoading] = useState(false);
   const [peopleRefreshing, setPeopleRefreshing] = useState(false);
   const [peopleHasMore, setPeopleHasMore] = useState(true);
   const [connectingUserIds, setConnectingUserIds] = useState({});
+
+  // Multi-criteria search & filter state
   const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_CONNECTION_FILTERS }));
+  const [debouncedSearch, setDebouncedSearch] = useState(() => ({
+    query: "",
+    filters: { ...EMPTY_CONNECTION_FILTERS },
+  }));
+
+  // Pagination state
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [networkPage, setNetworkPage] = useState(1);
   const [invitationsPage, setInvitationsPage] = useState(1);
@@ -146,37 +192,161 @@ const Connections = () => {
     page: 1,
     limit: DEFAULT_PAGE_SIZE,
   });
-  const [debouncedNetworkSearch, setDebouncedNetworkSearch] = useState("");
+
+  // Recruiter subscription + interview invitation state
+  const [subscriptionInfo, setSubscriptionInfo] = useState({
+    hasActiveSubscription: false,
+    planType: null,
+    planName: null,
+    statusLabel: "No active subscription",
+  });
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [invitedCandidateKeys, setInvitedCandidateKeys] = useState(
+    () => new Set(),
+  );
+  const [resolvingInviteUserId, setResolvingInviteUserId] = useState(null);
+  const [inviteModalCandidate, setInviteModalCandidate] = useState(null);
+  const [subscriptionGateCandidate, setSubscriptionGateCandidate] =
+    useState(null);
+
   const tabContentRef = useRef(null);
   const [networkReady, setNetworkReady] = useState(false);
   const networkRequestIdRef = useRef(0);
+  const peopleSearchRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const hasActiveSearch = useMemo(
+    () => hasActiveConnectionFilters(searchQuery, filters),
+    [searchQuery, filters],
+  );
+  const hasDebouncedSearch = useMemo(
+    () =>
+      hasActiveConnectionFilters(debouncedSearch.query, debouncedSearch.filters),
+    [debouncedSearch],
+  );
+
+  // Debounce search query and structured filters together
+  useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedNetworkSearch(searchQuery.trim());
+      setDebouncedSearch({
+        query: searchQuery.trim(),
+        filters: {
+          jobTitle: filters.jobTitle.trim(),
+          state: filters.state.trim(),
+          school: filters.school.trim(),
+          skill: filters.skill.trim(),
+        },
+      });
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, filters]);
 
-  const applyNetworkResponse = useCallback((connectionsRes, page, limit) => {
-    const connectionsArray =
-      connectionsRes?.connections || connectionsRes || [];
-    const transformedConnections = Array.isArray(connectionsArray)
-      ? connectionsArray.map((conn) =>
-          transformConnectionUser(conn.user, conn.connectedAt),
-        )
-      : [];
+  const handleFilterChange = useCallback((key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  }, []);
 
-    setConnections(transformedConnections);
-    setNetworkMeta(
-      connectionsRes?.pagination || {
-        total: transformedConnections.length,
-        pages: 1,
-        page,
-        limit,
-      },
+  const handleClearSearchAndFilters = useCallback(() => {
+    setSearchQuery("");
+    setFilters({ ...EMPTY_CONNECTION_FILTERS });
+  }, []);
+
+  /**
+   * Lazily enrich profile/CV metadata (job title, state, school, skills) in small
+   * concurrent batches, cached per userId so repeated visits stay instant.
+   */
+  const enrichUsersInBackground = useCallback((usersList, maxBatch = 35) => {
+    if (!Array.isArray(usersList) || usersList.length === 0) return;
+
+    const pendingIds = [];
+    for (const user of usersList) {
+      if (!user?.id || user.isEnriched) continue;
+      const key = String(user.id);
+      if (enrichedRequestedRef.current.has(key)) continue;
+      const cached = connectionsApi.getCachedEnrichedProfile(key);
+      if (cached !== undefined) {
+        enrichedRequestedRef.current.add(key);
+        if (cached) {
+          setEnrichedProfilesById((prev) =>
+            prev[key] ? prev : { ...prev, [key]: cached },
+          );
+        }
+        continue;
+      }
+      enrichedRequestedRef.current.add(key);
+      pendingIds.push(key);
+      if (pendingIds.length >= maxBatch) break;
+    }
+
+    if (pendingIds.length === 0) return;
+
+    const CONCURRENCY = 4;
+    let cursor = 0;
+
+    const runWorker = async () => {
+      while (cursor < pendingIds.length && isMountedRef.current) {
+        const userId = pendingIds[cursor];
+        cursor += 1;
+        const fullProfile =
+          await connectionsApi.enrichUserProfileForSearch(userId);
+        if (!isMountedRef.current) return;
+        if (fullProfile) {
+          setEnrichedProfilesById((prev) => ({
+            ...prev,
+            [userId]: fullProfile,
+          }));
+        }
+      }
+    };
+
+    const workerCount = Math.min(CONCURRENCY, pendingIds.length);
+    for (let i = 0; i < workerCount; i += 1) {
+      runWorker();
+    }
+  }, []);
+
+  const mergeIntoBaseline = useCallback((users) => {
+    if (!Array.isArray(users) || users.length === 0) return;
+    setBaselineNetworkUsers((prev) =>
+      mergeUniqueConnectionProfiles([prev, users]),
     );
   }, []);
+
+  const applyNetworkResponse = useCallback(
+    (connectionsRes, page, limit, { updateBaseline = false } = {}) => {
+      const rawArray = extractSearchUsersArray(connectionsRes);
+      const transformedConnections = rawArray
+        .map((conn) =>
+          toNormalizedUser(conn?.user ? conn.user : conn, {
+            connectedAt: conn?.connectedAt,
+          }),
+        )
+        .filter(Boolean);
+
+      setConnections(transformedConnections);
+      if (updateBaseline) {
+        mergeIntoBaseline(transformedConnections);
+      }
+      enrichUsersInBackground(transformedConnections);
+
+      setNetworkMeta(
+        connectionsRes?.pagination || {
+          total: transformedConnections.length,
+          pages: 1,
+          page,
+          limit,
+        },
+      );
+      return transformedConnections;
+    },
+    [mergeIntoBaseline, enrichUsersInBackground],
+  );
 
   const transformIncoming = useCallback(
     (incomingRes, page = invitationsPage) => {
@@ -184,20 +354,11 @@ const Connections = () => {
       const transformedIncoming = Array.isArray(incomingArray)
         ? incomingArray.map((req) => ({
             id: req.id,
-            requester: {
-              id: req.fromUser?.id,
-              name: formatUserName(req.fromUser),
-              firstName: req.fromUser?.firstName ?? req.fromUser?.first_name,
-              lastName: req.fromUser?.lastName ?? req.fromUser?.last_name,
-              email: req.fromUser?.email,
-              image:
-                req.fromUser?.profilePhoto ??
-                req.fromUser?.profile_photo ??
-                null,
-              role: req.fromUser?.role,
-              jobTitle: req.fromUser?.jobTitle || req.fromUser?.job_title || null,
-              hasVerifiedBadge: Boolean(req.fromUser?.hasVerifiedBadge),
-            },
+            requester:
+              toNormalizedUser(req.fromUser) || {
+                id: req.fromUser?.id,
+                name: formatUserName(req.fromUser),
+              },
             createdAt: req.createdAt,
           }))
         : [];
@@ -222,18 +383,11 @@ const Connections = () => {
       const transformedOutgoing = Array.isArray(outgoingArray)
         ? outgoingArray.map((req) => ({
             id: req.id,
-            recipient: {
-              id: req.toUser?.id,
-              name: formatUserName(req.toUser),
-              firstName: req.toUser?.firstName ?? req.toUser?.first_name,
-              lastName: req.toUser?.lastName ?? req.toUser?.last_name,
-              email: req.toUser?.email,
-              image:
-                req.toUser?.profilePhoto ?? req.toUser?.profile_photo ?? null,
-              role: req.toUser?.role,
-              jobTitle: req.toUser?.jobTitle || req.toUser?.job_title || null,
-              hasVerifiedBadge: Boolean(req.toUser?.hasVerifiedBadge),
-            },
+            recipient:
+              toNormalizedUser(req.toUser) || {
+                id: req.toUser?.id,
+                name: formatUserName(req.toUser),
+              },
             createdAt: req.createdAt,
           }))
         : [];
@@ -257,15 +411,16 @@ const Connections = () => {
       transformIncoming(incomingRes);
       transformOutgoing(outgoingRes);
 
-      const usersArray = discoverRes?.users || discoverRes || [];
-      const transformedUsers = Array.isArray(usersArray)
-        ? usersArray.map(transformDiscoverableUser)
-        : [];
+      const usersArray = extractSearchUsersArray(discoverRes);
+      const transformedUsers = usersArray
+        .map((u) => toNormalizedUser(u))
+        .filter(Boolean);
 
       setDiscoverableUsers(shuffleArray(transformedUsers));
+      enrichUsersInBackground(transformedUsers, 20);
       setPeopleHasMore(transformedUsers.length >= pageSize);
     },
-    [transformIncoming, transformOutgoing, pageSize],
+    [transformIncoming, transformOutgoing, pageSize, enrichUsersInBackground],
   );
 
   const fetchDiscoverableUsers = useCallback(
@@ -276,19 +431,19 @@ const Connections = () => {
       try {
         const offset = Math.max(0, (page - 1) * limit);
         const discoverRes = await connectionsApi.discoverUsers(limit, offset);
-        const usersArray = discoverRes?.users || discoverRes || [];
-        const transformedUsers = Array.isArray(usersArray)
-          ? usersArray.map(transformDiscoverableUser)
-          : [];
+        const usersArray = extractSearchUsersArray(discoverRes);
+        const transformedUsers = usersArray
+          .map((u) => toNormalizedUser(u))
+          .filter(Boolean);
 
-        // If current offset returned empty and we are beyond page 1, loop back to start to replenish
         if (transformedUsers.length === 0 && page > 1) {
           const resetRes = await connectionsApi.discoverUsers(limit, 0);
-          const resetArray = resetRes?.users || resetRes || [];
-          const resetTransformed = Array.isArray(resetArray)
-            ? resetArray.map(transformDiscoverableUser)
-            : [];
+          const resetArray = extractSearchUsersArray(resetRes);
+          const resetTransformed = resetArray
+            .map((u) => toNormalizedUser(u))
+            .filter(Boolean);
           setDiscoverableUsers(shuffleArray(resetTransformed));
+          enrichUsersInBackground(resetTransformed, 20);
           setPeoplePage(1);
           setPeopleHasMore(resetTransformed.length >= limit);
           return resetTransformed;
@@ -296,14 +451,17 @@ const Connections = () => {
 
         if (isAutoReplenish) {
           setDiscoverableUsers((prev) => {
-            const existingIds = new Set(prev.map((u) => u.id));
-            const newUsers = transformedUsers.filter((u) => !existingIds.has(u.id));
+            const existingIds = new Set(prev.map((u) => String(u.id)));
+            const newUsers = transformedUsers.filter(
+              (u) => !existingIds.has(String(u.id)),
+            );
             return [...prev, ...newUsers];
           });
         } else {
           setDiscoverableUsers(shuffleArray(transformedUsers));
         }
 
+        enrichUsersInBackground(transformedUsers, 20);
         setPeopleHasMore(transformedUsers.length >= limit);
         return transformedUsers;
       } catch (error) {
@@ -315,7 +473,7 @@ const Connections = () => {
         setPeopleRefreshing(false);
       }
     },
-    [pageSize],
+    [pageSize, enrichUsersInBackground],
   );
 
   const handleRefreshDiscover = useCallback(async () => {
@@ -333,10 +491,6 @@ const Connections = () => {
     [fetchDiscoverableUsers, pageSize],
   );
 
-  /**
-   * After accept/decline/cancel, reload the current page.
-   * If that page is now empty (but earlier pages still have items), step back.
-   */
   const refreshIncomingPage = useCallback(
     async (preferredPage = invitationsPage) => {
       let page = Math.max(1, preferredPage);
@@ -348,8 +502,7 @@ const Connections = () => {
       const pages = Math.max(1, incomingRes?.pagination?.pages || 1);
 
       if (rows.length === 0 && page > 1) {
-        page = Math.min(page - 1, pages);
-        page = Math.max(1, page);
+        page = Math.max(1, Math.min(page - 1, pages));
         incomingRes = await connectionsApi.getIncomingRequests(page, pageSize);
         rows = transformIncoming(incomingRes, page);
       }
@@ -373,8 +526,7 @@ const Connections = () => {
       const pages = Math.max(1, outgoingRes?.pagination?.pages || 1);
 
       if (rows.length === 0 && page > 1) {
-        page = Math.min(page - 1, pages);
-        page = Math.max(1, page);
+        page = Math.max(1, Math.min(page - 1, pages));
         outgoingRes = await connectionsApi.getOutgoingRequests(page, pageSize);
         rows = transformOutgoing(outgoingRes, page);
       }
@@ -392,15 +544,63 @@ const Connections = () => {
       const connectionsRes = await connectionsApi.getConnections(
         networkPage,
         pageSize,
-        debouncedNetworkSearch,
+        debouncedSearch.query,
+        debouncedSearch.filters,
       );
-      applyNetworkResponse(connectionsRes, networkPage, pageSize);
+      applyNetworkResponse(connectionsRes, networkPage, pageSize, {
+        updateBaseline: !hasDebouncedSearch,
+      });
     } catch (error) {
       console.error("Error refreshing network after accept:", error);
     }
-  }, [networkPage, pageSize, debouncedNetworkSearch, applyNetworkResponse]);
+  }, [
+    networkPage,
+    pageSize,
+    debouncedSearch,
+    hasDebouncedSearch,
+    applyNetworkResponse,
+  ]);
 
-  // First visit only — full page spinner
+  // Load recruiter subscription status & prior sent interview invitations
+  useEffect(() => {
+    if (!isRecruiterViewer) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      setSubscriptionLoading(true);
+      try {
+        const [statusRes, eligRes, invitationsRes] = await Promise.all([
+          getSubscriptionStatus().catch(() => null),
+          checkASEEligibility().catch(() => null),
+          getEmployerInterviewInvitations().catch(() => null),
+        ]);
+
+        if (cancelled) return;
+
+        setSubscriptionInfo(resolveRecruiterSubscription(statusRes, eligRes));
+
+        const invList = invitationsRes?.data || invitationsRes?.invitations || [];
+        if (Array.isArray(invList)) {
+          const keys = new Set();
+          for (const inv of invList) {
+            const cId = inv.candidate_id ?? inv.candidateId;
+            const uId = inv.candidate_user_id ?? inv.user_id ?? inv.userId;
+            if (cId != null && cId !== "") keys.add(String(cId));
+            if (uId != null && uId !== "") keys.add(String(uId));
+          }
+          setInvitedCandidateKeys(keys);
+        }
+      } finally {
+        if (!cancelled) setSubscriptionLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isRecruiterViewer]);
+
+  // First visit bootstrap
   useEffect(() => {
     let cancelled = false;
 
@@ -411,7 +611,6 @@ const Connections = () => {
         const localUser = getUser() || currentUser || {};
         const role = String(localUser?.role || "").toLowerCase();
 
-        // Login payloads often omit mode; resolve from /auth/me before branching.
         if (role === "recruiter" && resolveRecruiterMode(localUser) == null) {
           try {
             const { data } = await axiosInstance.get("/auth/me");
@@ -436,9 +635,9 @@ const Connections = () => {
           const followersRes = await followsApi.getMyFollowers(1, pageSize, "");
           if (cancelled) return;
           const { users, meta } = followersListState(followersRes, 1, pageSize);
-          setConnections(
-            users.map((u) => transformConnectionUser(u, u.followedAt)),
-          );
+          setConnections(users);
+          mergeIntoBaseline(users);
+          enrichUsersInBackground(users);
           setNetworkMeta(meta);
           setNetworkReady(true);
           return;
@@ -452,7 +651,9 @@ const Connections = () => {
             connectionsApi.discoverUsers(pageSize, 0),
           ]);
         if (cancelled) return;
-        applyNetworkResponse(connectionsRes, 1, pageSize);
+        applyNetworkResponse(connectionsRes, 1, pageSize, {
+          updateBaseline: true,
+        });
         applySecondaryResponses(incomingRes, outgoingRes, discoverRes);
         setNetworkReady(true);
       } catch (error) {
@@ -474,7 +675,7 @@ const Connections = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only bootstrap
   }, []);
 
-  // My Network search + pagination: update list only (no full-page reload)
+  // My Network / Followers search & pagination
   useEffect(() => {
     if (!networkReady) return undefined;
 
@@ -484,11 +685,43 @@ const Connections = () => {
     (async () => {
       setNetworkLoading(true);
       try {
+        // When user searches and we haven't fetched broader unfiltered connections yet,
+        // pull up to 50 once so multi-field search (title/state/school/skills) covers
+        // connections even if the backend query only matches names.
+        if (
+          hasDebouncedSearch &&
+          !fullBaselineFetchedRef.current &&
+          networkMeta.total > baselineNetworkUsers.length
+        ) {
+          fullBaselineFetchedRef.current = true;
+          try {
+            const broadRes = isCorporateViewer
+              ? await followsApi.getMyFollowers(1, 50, "")
+              : await connectionsApi.getConnections(1, 50, "");
+            if (!cancelled) {
+              const broadUsers = isCorporateViewer
+                ? followersListState(broadRes, 1, 50).users
+                : extractSearchUsersArray(broadRes)
+                    .map((conn) =>
+                      toNormalizedUser(conn?.user ? conn.user : conn, {
+                        connectedAt: conn?.connectedAt,
+                      }),
+                    )
+                    .filter(Boolean);
+              mergeIntoBaseline(broadUsers);
+              enrichUsersInBackground(broadUsers, 50);
+            }
+          } catch {
+            // Non-fatal; continue with already loaded baseline
+          }
+        }
+
         if (isCorporateViewer) {
           const followersRes = await followsApi.getMyFollowers(
             networkPage,
             pageSize,
-            debouncedNetworkSearch,
+            debouncedSearch.query,
+            debouncedSearch.filters,
           );
           if (cancelled || requestId !== networkRequestIdRef.current) return;
           const { users, meta } = followersListState(
@@ -496,9 +729,11 @@ const Connections = () => {
             networkPage,
             pageSize,
           );
-          setConnections(
-            users.map((u) => transformConnectionUser(u, u.followedAt)),
-          );
+          setConnections(users);
+          if (!hasDebouncedSearch) {
+            mergeIntoBaseline(users);
+          }
+          enrichUsersInBackground(users);
           setNetworkMeta(meta);
           return;
         }
@@ -506,10 +741,13 @@ const Connections = () => {
         const connectionsRes = await connectionsApi.getConnections(
           networkPage,
           pageSize,
-          debouncedNetworkSearch,
+          debouncedSearch.query,
+          debouncedSearch.filters,
         );
         if (cancelled || requestId !== networkRequestIdRef.current) return;
-        applyNetworkResponse(connectionsRes, networkPage, pageSize);
+        applyNetworkResponse(connectionsRes, networkPage, pageSize, {
+          updateBaseline: !hasDebouncedSearch,
+        });
       } catch (error) {
         if (cancelled || requestId !== networkRequestIdRef.current) return;
         console.error("Error loading network connections:", error);
@@ -532,12 +770,17 @@ const Connections = () => {
     networkReady,
     networkPage,
     pageSize,
-    debouncedNetworkSearch,
+    debouncedSearch,
+    hasDebouncedSearch,
     applyNetworkResponse,
     isCorporateViewer,
+    mergeIntoBaseline,
+    enrichUsersInBackground,
+    networkMeta.total,
+    baselineNetworkUsers.length,
   ]);
 
-  // Invitations / Sent / People page changes
+  // Invitations / Sent page changes
   useEffect(() => {
     if (!networkReady || isCorporateViewer) return undefined;
 
@@ -579,42 +822,103 @@ const Connections = () => {
       block: "start",
     });
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-  }, [networkPage, invitationsPage, sentPage, peoplePage, loading, networkLoading, peopleLoading]);
+  }, [
+    networkPage,
+    invitationsPage,
+    sentPage,
+    peoplePage,
+    loading,
+    networkLoading,
+    peopleLoading,
+  ]);
 
+  // People Discovery multi-source search (ONLY when on People tab and searching)
   useEffect(() => {
-    const query = searchQuery.trim();
-    if (!query) {
+    if (isCorporateViewer || activeTab !== "people") {
+      return undefined;
+    }
+
+    if (!hasDebouncedSearch) {
       setPeopleSearchResults(null);
       setPeopleSearchLoading(false);
       return undefined;
     }
 
-    const timer = setTimeout(async () => {
+    let cancelled = false;
+    const requestId = ++peopleSearchRequestIdRef.current;
+
+    (async () => {
       setPeopleSearchLoading(true);
       try {
-        const searchRes = await connectionsApi.searchUsers(query, pageSize, 0);
-        const usersArray = searchRes?.users || searchRes || [];
-        const transformed = Array.isArray(usersArray)
-          ? filterAdminUsersFromSearch(usersArray).map(
-              transformDiscoverableUser,
-            )
-          : [];
-        setPeopleSearchResults(transformed);
+        const [usersRes, candidatesRes] = await Promise.allSettled([
+          connectionsApi.searchUsers(
+            debouncedSearch.query,
+            pageSize,
+            0,
+            debouncedSearch.filters,
+          ),
+          connectionsApi.searchCandidatesForConnections({
+            query: debouncedSearch.query,
+            filters: debouncedSearch.filters,
+            page: 1,
+            limit: pageSize,
+          }),
+        ]);
+
+        if (cancelled || requestId !== peopleSearchRequestIdRef.current) return;
+
+        const connectionSearchUsers =
+          usersRes.status === "fulfilled"
+            ? extractSearchUsersArray(usersRes.value)
+                .map((u) => toNormalizedUser(u))
+                .filter(Boolean)
+            : [];
+
+        const candidateSearchUsers =
+          candidatesRes.status === "fulfilled" &&
+          Array.isArray(candidatesRes.value?.users)
+            ? candidatesRes.value.users
+            : [];
+
+        const combined = mergeUniqueConnectionProfiles([
+          candidateSearchUsers,
+          connectionSearchUsers,
+        ]).filter(
+          (user) =>
+            currentUser?.id == null ||
+            String(user.id) !== String(currentUser.id),
+        );
+
+        setPeopleSearchResults(combined);
+        enrichUsersInBackground(combined, 25);
       } catch (error) {
-        console.error("Error searching users:", error);
+        if (cancelled || requestId !== peopleSearchRequestIdRef.current) return;
+        console.error("Error searching people:", error);
         toast.error("Failed to search for people");
         setPeopleSearchResults([]);
       } finally {
-        setPeopleSearchLoading(false);
+        if (!cancelled && requestId === peopleSearchRequestIdRef.current) {
+          setPeopleSearchLoading(false);
+        }
       }
-    }, 300);
+    })();
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, pageSize]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isCorporateViewer,
+    activeTab,
+    debouncedSearch,
+    hasDebouncedSearch,
+    pageSize,
+    currentUser?.id,
+    enrichUsersInBackground,
+  ]);
 
   useEffect(() => {
     setNetworkPage((prev) => (prev === 1 ? prev : 1));
-  }, [debouncedNetworkSearch]);
+  }, [debouncedSearch]);
 
   useEffect(() => {
     setNetworkPage(1);
@@ -625,6 +929,221 @@ const Connections = () => {
       fetchDiscoverableUsers(1, pageSize, false);
     }
   }, [pageSize, networkReady, isCorporateViewer, fetchDiscoverableUsers]);
+
+  // Derived enriched lists & multi-criteria filtering
+  const enrichedConnections = useMemo(
+    () =>
+      connections.map((u) => applyCachedEnrichment(u, enrichedProfilesById)),
+    [connections, enrichedProfilesById],
+  );
+
+  const enrichedBaselineNetwork = useMemo(
+    () =>
+      baselineNetworkUsers.map((u) =>
+        applyCachedEnrichment(u, enrichedProfilesById),
+      ),
+    [baselineNetworkUsers, enrichedProfilesById],
+  );
+
+  const visibleNetworkConnections = useMemo(() => {
+    if (!hasActiveSearch) {
+      return enrichedConnections;
+    }
+
+    const criteria = { query: searchQuery, filters };
+
+    const localBaselineMatches = enrichedBaselineNetwork.filter((user) =>
+      matchesConnectionFilters(user, criteria),
+    );
+
+    const backendFiltered = enrichedConnections.filter((user) => {
+      // Keep unenriched backend search hits temporarily until profile metadata arrives;
+      // once enriched or carrying structured fields, enforce full multi-field matching.
+      const hasMetadata = Boolean(
+        user.isEnriched ||
+          user.jobTitle ||
+          user.location ||
+          user.state ||
+          user.school ||
+          (user.skills && user.skills.length > 0),
+      );
+      if (!hasMetadata) return true;
+      return matchesConnectionFilters(user, criteria);
+    });
+
+    return mergeUniqueConnectionProfiles([
+      localBaselineMatches,
+      backendFiltered,
+    ]);
+  }, [
+    hasActiveSearch,
+    enrichedConnections,
+    enrichedBaselineNetwork,
+    searchQuery,
+    filters,
+  ]);
+
+  const enrichedDiscoverableUsers = useMemo(
+    () =>
+      discoverableUsers.map((u) =>
+        applyCachedEnrichment(u, enrichedProfilesById),
+      ),
+    [discoverableUsers, enrichedProfilesById],
+  );
+
+  const visiblePeopleUsers = useMemo(() => {
+    if (!hasActiveSearch) {
+      return enrichedDiscoverableUsers;
+    }
+
+    const criteria = { query: searchQuery, filters };
+    const enrichedApiHits = (peopleSearchResults || []).map((u) =>
+      applyCachedEnrichment(u, enrichedProfilesById),
+    );
+
+    const matchingDiscoverable = enrichedDiscoverableUsers.filter((u) =>
+      matchesConnectionFilters(u, criteria),
+    );
+
+    const filteredApiHits = enrichedApiHits.filter((user) => {
+      const hasMetadata = Boolean(
+        user.isEnriched ||
+          user.jobTitle ||
+          user.location ||
+          user.state ||
+          user.school ||
+          (user.skills && user.skills.length > 0),
+      );
+      if (!hasMetadata) return true;
+      return matchesConnectionFilters(user, criteria);
+    });
+
+    return mergeUniqueConnectionProfiles([
+      filteredApiHits,
+      matchingDiscoverable,
+    ]);
+  }, [
+    hasActiveSearch,
+    enrichedDiscoverableUsers,
+    peopleSearchResults,
+    enrichedProfilesById,
+    searchQuery,
+    filters,
+  ]);
+
+  const connectedUserIdSet = useMemo(() => {
+    const set = new Set();
+    for (const user of baselineNetworkUsers) {
+      if (user?.id != null) set.add(String(user.id));
+    }
+    for (const user of connections) {
+      if (user?.id != null) set.add(String(user.id));
+    }
+    return set;
+  }, [baselineNetworkUsers, connections]);
+
+  const outgoingUserIdSet = useMemo(() => {
+    const set = new Set();
+    for (const req of outgoingRequests) {
+      const id = req?.recipient?.id;
+      if (id != null) set.add(String(id));
+    }
+    return set;
+  }, [outgoingRequests]);
+
+  // Strict recruiter interview invite rules:
+  // Only candidates searched out from the recruiter's own connections/followers
+  const canInviteCandidate = useCallback(
+    (targetUser) =>
+      canInviteConnectionCandidate({
+        viewerIsRecruiter: isRecruiterViewer,
+        viewerUserId: currentUser?.id,
+        isFromConnections:
+          activeTab === "network" || activeTab === "followers",
+        hasActiveSearch,
+        targetUser,
+      }),
+    [isRecruiterViewer, currentUser?.id, activeTab, hasActiveSearch],
+  );
+
+  const isCandidateInvited = useCallback(
+    (candidate) => {
+      if (!candidate) return false;
+      if (
+        candidate.candidateId != null &&
+        invitedCandidateKeys.has(String(candidate.candidateId))
+      ) {
+        return true;
+      }
+      return (
+        candidate.id != null && invitedCandidateKeys.has(String(candidate.id))
+      );
+    },
+    [invitedCandidateKeys],
+  );
+
+  const handleInviteCandidate = useCallback(
+    async (candidate) => {
+      if (!canInviteCandidate(candidate)) {
+        toast.info(
+          "You can only invite candidates searched from your connections.",
+        );
+        return;
+      }
+
+      if (!subscriptionInfo.hasActiveSubscription) {
+        setSubscriptionGateCandidate(candidate);
+        return;
+      }
+
+      setResolvingInviteUserId(candidate.id);
+      try {
+        const resolvedCandidateId =
+          await connectionsApi.resolveCandidateIdForUser(candidate);
+
+        if (!isMountedRef.current) return;
+
+        const initials = `${
+          candidate.firstName?.[0] || candidate.name?.[0] || ""
+        }${candidate.lastName?.[0] || ""}`.toUpperCase();
+
+        setInviteModalCandidate({
+          id: resolvedCandidateId ?? candidate.id,
+          user_id: candidate.id,
+          name: candidate.name,
+          jobTitle: candidate.jobTitle || "",
+          location: candidate.location || candidate.state || "",
+          initials: initials || "?",
+        });
+      } catch (error) {
+        console.error("Error preparing interview invitation:", error);
+        toast.error("Could not prepare interview invitation. Please try again.");
+      } finally {
+        if (isMountedRef.current) {
+          setResolvingInviteUserId(null);
+        }
+      }
+    },
+    [canInviteCandidate, subscriptionInfo.hasActiveSubscription],
+  );
+
+  const handleInterviewInviteSuccess = useCallback(() => {
+    if (inviteModalCandidate) {
+      setInvitedCandidateKeys((prev) => {
+        const next = new Set(prev);
+        if (inviteModalCandidate.id != null) {
+          next.add(String(inviteModalCandidate.id));
+        }
+        if (inviteModalCandidate.user_id != null) {
+          next.add(String(inviteModalCandidate.user_id));
+        }
+        return next;
+      });
+      toast.success(
+        `Interview invitation sent to ${inviteModalCandidate.name}!`,
+      );
+    }
+  }, [inviteModalCandidate]);
 
   const handleAcceptRequest = async (requestId, requesterName) => {
     try {
@@ -676,7 +1195,6 @@ const Connections = () => {
 
       setConnectingUserIds((prev) => ({ ...prev, [userId]: "connected" }));
 
-      // Wait a moment for visual confirmation checkmark before updating list
       setTimeout(() => {
         setConnectingUserIds((prev) => {
           const next = { ...prev };
@@ -684,27 +1202,25 @@ const Connections = () => {
           return next;
         });
 
-        // Remove from search results if currently searching
         setPeopleSearchResults((prev) =>
-          prev ? prev.filter((u) => u.id !== userId) : prev,
+          prev ? prev.filter((u) => String(u.id) !== String(userId)) : prev,
         );
 
-        // Remove from discoverable users and auto-replenish if running low
         setDiscoverableUsers((prev) => {
-          const updated = prev.filter((u) => u.id !== userId);
+          const updated = prev.filter((u) => String(u.id) !== String(userId));
 
-          // If the list is running low (<= 3 users left) and user isn't searching, auto-fetch more
-          if (!searchQuery.trim() && updated.length <= 3) {
+          if (!hasActiveSearch && updated.length <= 3) {
             const nextPage = peoplePage + 1;
-            fetchDiscoverableUsers(nextPage, pageSize, true).then((newItems) => {
-              if (!newItems || newItems.length === 0) {
-                // If next offset is empty, refresh from beginning
-                fetchDiscoverableUsers(1, pageSize, false);
-                setPeoplePage(1);
-              } else {
-                setPeoplePage(nextPage);
-              }
-            });
+            fetchDiscoverableUsers(nextPage, pageSize, true).then(
+              (newItems) => {
+                if (!newItems || newItems.length === 0) {
+                  fetchDiscoverableUsers(1, pageSize, false);
+                  setPeoplePage(1);
+                } else {
+                  setPeoplePage(nextPage);
+                }
+              },
+            );
           }
 
           return updated;
@@ -730,62 +1246,110 @@ const Connections = () => {
       await connectionsApi.removeConnection(peerUserId);
       toast.success(`Removed connection with ${peerName}`);
 
-      // Update local state
-      setConnections((prev) => prev.filter((conn) => conn.id !== peerUserId));
+      setConnections((prev) =>
+        prev.filter((conn) => String(conn.id) !== String(peerUserId)),
+      );
+      setBaselineNetworkUsers((prev) =>
+        prev.filter((conn) => String(conn.id) !== String(peerUserId)),
+      );
     } catch (error) {
       console.error("Error removing connection:", error);
       toast.error("Failed to remove connection");
     }
   };
 
-  const filteredConnections = connections;
-
   const connectionSearchBar = (
-    <div className="mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="relative w-full sm:max-w-md min-w-0">
-        <input
-          type="text"
-          placeholder="Search by name, role or email..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full border-2 border-[#16730F] p-3 pl-4 pr-12 rounded-2xl focus:outline-none text-sm sm:text-base transition-all"
-        />
-        <FaSearch className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1A3E32] h-5 w-5 pointer-events-none" />
+    <ConnectionSearchBar
+      searchQuery={searchQuery}
+      onSearchQueryChange={setSearchQuery}
+      filters={filters}
+      onFilterChange={handleFilterChange}
+      onClearAll={handleClearSearchAndFilters}
+      pageSize={pageSize}
+      onPageSizeChange={setPageSize}
+      showRefresh={activeTab === "people"}
+      onRefresh={handleRefreshDiscover}
+      isRefreshing={peopleRefreshing}
+      isLoading={peopleLoading}
+      showStructuredFilters
+    />
+  );
+
+  const recruiterNetworkBanner = isRecruiterViewer ? (
+    <div
+      className={`mb-4 rounded-xl border px-3.5 py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs sm:text-sm ${
+        hasActiveSearch
+          ? subscriptionInfo.hasActiveSubscription
+            ? "bg-[#EAF4E9] border-[#16730F]/25 text-[#1A3E32]"
+            : "bg-amber-50 border-amber-200 text-amber-950"
+          : "bg-[#F6F8F6] border-gray-200 text-gray-700"
+      }`}
+    >
+      <div className="flex items-start sm:items-center gap-2 min-w-0">
+        {hasActiveSearch ? (
+          subscriptionInfo.hasActiveSubscription ? (
+            <FaCrown className="h-4 w-4 text-[#16730F] shrink-0 mt-0.5 sm:mt-0" />
+          ) : (
+            <FaLock className="h-3.5 w-3.5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+          )
+        ) : (
+          <FaInfoCircle className="h-4 w-4 text-[#16730F] shrink-0 mt-0.5 sm:mt-0" />
+        )}
+        <p className="leading-snug">
+          {hasActiveSearch
+            ? subscriptionInfo.hasActiveSubscription
+              ? `Showing matching ${
+                  isCorporateViewer ? "followers" : "connections"
+                } — you can invite eligible candidates directly for an interview.`
+              : `Matching ${
+                  isCorporateViewer ? "followers" : "connections"
+                } found. An active recruiter subscription is required to send interview invitations.`
+            : `Search your ${
+                isCorporateViewer ? "followers" : "connections"
+              } by job title, state, school, or skills to find candidates and send interview invitations.`}
+        </p>
       </div>
-      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-        {activeTab === "people" && !searchQuery.trim() && (
+
+      {!subscriptionLoading && (
+        <div className="shrink-0 flex items-center gap-2">
+          {subscriptionInfo.hasActiveSubscription ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#16730F]/25 text-[#16730F] font-semibold text-xs whitespace-nowrap">
+              <FaCrown className="h-3 w-3" />
+              {subscriptionInfo.planName}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate("/subscription-pricing")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16730F] hover:bg-[#145a0c] text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FaCrown className="h-3 w-3 text-[#FFB547]" />
+              Upgrade Plan
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  const recruiterPeopleNotice =
+    isRecruiterViewer && activeTab === "people" ? (
+      <div className="mb-4 rounded-xl border border-[#16730F]/20 bg-[#F6F8F6] px-3.5 py-2.5 flex items-start sm:items-center gap-2 text-xs sm:text-sm text-[#1A3E32]">
+        <FaInfoCircle className="h-4 w-4 text-[#16730F] shrink-0 mt-0.5 sm:mt-0" />
+        <p>
+          Discover and connect with professionals here. To invite a candidate
+          for an interview, search for them inside{" "}
           <button
             type="button"
-            onClick={handleRefreshDiscover}
-            disabled={peopleRefreshing || peopleLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-[#16730F] bg-[#16730F]/10 hover:bg-[#16730F]/20 active:scale-95 rounded-xl transition-all disabled:opacity-50 min-h-[38px] cursor-pointer"
-            title="Refresh recommendations"
+            onClick={() => setActiveTab("network")}
+            className="font-semibold text-[#16730F] underline underline-offset-2 cursor-pointer"
           >
-            <FaSyncAlt
-              className={`h-3.5 w-3.5 ${peopleRefreshing ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </button>
-        )}
-        <label
-          htmlFor="connections-page-size"
-          className="text-xs sm:text-sm text-gray-600 whitespace-nowrap"
-        >
-          Page size
-        </label>
-        <RecruiterSelect
-          name="pageSize"
-          value={String(pageSize)}
-          onChange={(e) => setPageSize(Number(e.target.value))}
-          options={[
-            { value: "10", label: "10" },
-            { value: "20", label: "20" },
-          ]}
-          placeholder="Page size"
-        />
+            My Network
+          </button>{" "}
+          once connected.
+        </p>
       </div>
-    </div>
-  );
+    ) : null;
 
   const tabs = isCorporateViewer
     ? [
@@ -796,6 +1360,7 @@ const Connections = () => {
           content: (
             <>
               {connectionSearchBar}
+              {recruiterNetworkBanner}
               {networkLoading ? (
                 <div className="py-10 flex flex-col items-center justify-center">
                   <Loader
@@ -806,21 +1371,32 @@ const Connections = () => {
                 </div>
               ) : (
                 <ConnectionList
-                  connections={filteredConnections}
+                  connections={visibleNetworkConnections}
                   totalCount={networkMeta.total}
-                  searchQuery=""
+                  searchQuery={searchQuery}
+                  filters={filters}
+                  skipLocalFilter
+                  onClearFilters={handleClearSearchAndFilters}
                   onViewProfile={(userId) =>
                     navigate(`/user-profile/${userId}`)
                   }
                   variant="followers"
                   showRemoveButton={false}
+                  canInviteCandidate={canInviteCandidate}
+                  hasActiveSubscription={subscriptionInfo.hasActiveSubscription}
+                  subscriptionLoading={subscriptionLoading}
+                  isCandidateInvited={isCandidateInvited}
+                  resolvingInviteUserId={resolvingInviteUserId}
+                  onInviteCandidate={handleInviteCandidate}
                 />
               )}
-              <PaginationControls
-                currentPage={networkPage}
-                totalPages={Math.max(networkMeta.pages || 1, 1)}
-                onPageChange={setNetworkPage}
-              />
+              {!hasActiveSearch && (
+                <PaginationControls
+                  currentPage={networkPage}
+                  totalPages={Math.max(networkMeta.pages || 1, 1)}
+                  onPageChange={setNetworkPage}
+                />
+              )}
             </>
           ),
         },
@@ -833,6 +1409,7 @@ const Connections = () => {
           content: (
             <>
               {connectionSearchBar}
+              {recruiterNetworkBanner}
               {networkLoading ? (
                 <div className="py-10 flex flex-col items-center justify-center">
                   <Loader
@@ -843,20 +1420,31 @@ const Connections = () => {
                 </div>
               ) : (
                 <ConnectionList
-                  connections={filteredConnections}
+                  connections={visibleNetworkConnections}
                   totalCount={networkMeta.total}
                   onRemoveConnection={handleRemoveConnection}
-                  searchQuery=""
+                  searchQuery={searchQuery}
+                  filters={filters}
+                  skipLocalFilter
+                  onClearFilters={handleClearSearchAndFilters}
                   onViewProfile={(userId) =>
                     navigate(`/user-profile/${userId}`)
                   }
+                  canInviteCandidate={canInviteCandidate}
+                  hasActiveSubscription={subscriptionInfo.hasActiveSubscription}
+                  subscriptionLoading={subscriptionLoading}
+                  isCandidateInvited={isCandidateInvited}
+                  resolvingInviteUserId={resolvingInviteUserId}
+                  onInviteCandidate={handleInviteCandidate}
                 />
               )}
-              <PaginationControls
-                currentPage={networkPage}
-                totalPages={Math.max(networkMeta.pages || 1, 1)}
-                onPageChange={setNetworkPage}
-              />
+              {!hasActiveSearch && (
+                <PaginationControls
+                  currentPage={networkPage}
+                  totalPages={Math.max(networkMeta.pages || 1, 1)}
+                  onPageChange={setNetworkPage}
+                />
+              )}
             </>
           ),
         },
@@ -868,19 +1456,22 @@ const Connections = () => {
           content: (
             <>
               {connectionSearchBar}
+              {recruiterPeopleNotice}
               <PeopleList
-                users={peopleSearchResults ?? discoverableUsers}
+                users={visiblePeopleUsers}
                 onSendRequest={handleSendRequest}
                 onViewProfile={(userId) => navigate(`/user-profile/${userId}`)}
-                searchQuery={searchQuery}
-                isSearching={Boolean(searchQuery.trim())}
+                isSearching={hasActiveSearch}
                 searchLoading={peopleSearchLoading}
                 connectingUserIds={connectingUserIds}
+                connectedUserIds={connectedUserIdSet}
+                outgoingUserIds={outgoingUserIdSet}
                 onRefresh={handleRefreshDiscover}
+                onClearFilters={handleClearSearchAndFilters}
                 isRefreshing={peopleRefreshing}
                 isLoading={peopleLoading}
               />
-              {!searchQuery.trim() && (
+              {!hasActiveSearch && (
                 <PaginationControls
                   currentPage={peoplePage}
                   totalPages={peopleHasMore ? peoplePage + 1 : peoplePage}
@@ -902,6 +1493,9 @@ const Connections = () => {
                 requests={incomingRequests}
                 totalCount={incomingMeta.total}
                 type="incoming"
+                searchQuery={searchQuery}
+                filters={filters}
+                onClearFilters={handleClearSearchAndFilters}
                 onAccept={handleAcceptRequest}
                 onReject={handleRejectRequest}
                 onViewProfile={(userId) => navigate(`/user-profile/${userId}`)}
@@ -926,6 +1520,9 @@ const Connections = () => {
                 requests={outgoingRequests}
                 totalCount={outgoingMeta.total}
                 type="outgoing"
+                searchQuery={searchQuery}
+                filters={filters}
+                onClearFilters={handleClearSearchAndFilters}
                 onCancel={handleCancelRequest}
                 onViewProfile={(userId) => navigate(`/user-profile/${userId}`)}
               />
@@ -966,8 +1563,8 @@ const Connections = () => {
             </h1>
             <p className="text-sm sm:text-base text-gray-600">
               {isCorporateViewer
-                ? "People following your company page"
-                : "Manage your professional network"}
+                ? "Search and connect with followers by job title, state, school, or skills"
+                : "Search and grow your network by job title, state, school, or skills"}
             </p>
           </div>
 
@@ -1016,31 +1613,47 @@ const Connections = () => {
           </div>
         </div>
       </div>
+
+      {/* Subscription Required Modal for unsubscribed recruiters */}
+      <SubscriptionRequiredModal
+        isOpen={Boolean(subscriptionGateCandidate)}
+        onClose={() => setSubscriptionGateCandidate(null)}
+        candidateName={subscriptionGateCandidate?.name || ""}
+        candidateTitle={subscriptionGateCandidate?.jobTitle || ""}
+        statusLabel={subscriptionInfo.statusLabel}
+        onViewPlans={() => navigate("/subscription-pricing")}
+        onManageSubscription={() => navigate("/subscription-dashboard")}
+      />
+
+      {/* Interview Invitation Modal for subscribed recruiters */}
+      <InterviewInviteModal
+        isOpen={Boolean(inviteModalCandidate)}
+        onClose={() => setInviteModalCandidate(null)}
+        candidate={inviteModalCandidate}
+        isReinvite={isCandidateInvited(inviteModalCandidate)}
+        onSuccess={handleInterviewInviteSuccess}
+        onUpgrade={() => navigate("/subscription-pricing")}
+      />
     </NewsFeedLayout>
   );
 };
 
-// People List Component
+// People Discovery List Component
 const PeopleList = ({
   users,
   onSendRequest,
   onViewProfile,
-  searchQuery,
   isSearching,
   searchLoading,
   connectingUserIds = {},
+  connectedUserIds = new Set(),
+  outgoingUserIds = new Set(),
   onRefresh,
+  onClearFilters,
   isRefreshing = false,
   isLoading = false,
 }) => {
   const usersArray = Array.isArray(users) ? users : [];
-  const filteredUsers = isSearching
-    ? usersArray
-    : usersArray.filter(
-        (user) =>
-          user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          user.jobTitle?.toLowerCase().includes(searchQuery.toLowerCase()),
-      );
 
   if (searchLoading || isLoading) {
     return (
@@ -1048,13 +1661,17 @@ const PeopleList = ({
         <Loader
           fullscreen={false}
           size="sm"
-          description={searchLoading ? "Searching professionals..." : "Finding people you may know..."}
+          description={
+            searchLoading
+              ? "Searching professionals..."
+              : "Finding people you may know..."
+          }
         />
       </div>
     );
   }
 
-  if (filteredUsers.length === 0) {
+  if (usersArray.length === 0) {
     return (
       <div className="text-center py-10 sm:py-14 px-4 bg-gray-50/70 rounded-2xl border border-gray-100">
         <div className="w-16 h-16 bg-[#16730F]/10 rounded-full flex items-center justify-center mx-auto mb-4 text-[#16730F]">
@@ -1062,24 +1679,37 @@ const PeopleList = ({
         </div>
         <h3 className="text-base sm:text-lg font-semibold text-[#1A3E32] mb-1">
           {isSearching
-            ? "No people found"
+            ? "No matching people found"
             : "No more recommendations right now"}
         </h3>
         <p className="text-gray-500 text-sm sm:text-base max-w-md mx-auto mb-5">
           {isSearching
-            ? "Try searching with a different name, job title, or email address."
+            ? "Try searching with a different job title, state, school, skill, or name."
             : "You've gone through current suggestions! Refresh to discover more professionals."}
         </p>
-        {!isSearching && onRefresh && (
+        {isSearching && onClearFilters ? (
           <button
             type="button"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#16730F] text-white rounded-xl hover:bg-[#145a0c] active:scale-95 transition-all text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
+            onClick={onClearFilters}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#16730F] text-white rounded-xl hover:bg-[#145a0c] active:scale-95 transition-all text-sm font-semibold shadow-sm cursor-pointer"
           >
-            <FaSyncAlt className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Discover More People</span>
+            Clear Search &amp; Filters
           </button>
+        ) : (
+          !isSearching &&
+          onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#16730F] text-white rounded-xl hover:bg-[#145a0c] active:scale-95 transition-all text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <FaSyncAlt
+                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+              />
+              <span>Discover More People</span>
+            </button>
+          )
         )}
       </div>
     );
@@ -1087,27 +1717,46 @@ const PeopleList = ({
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {filteredUsers.map((user) => {
+      {usersArray.map((user) => {
+        const userKey = String(user.id);
         const state = connectingUserIds[user.id];
         const isConnecting = state === "connecting";
-        const isConnected = state === "connected";
+        const isJustConnected = state === "connected";
+        const isAlreadyConnected = connectedUserIds.has(userKey);
+        const isPendingRequest = outgoingUserIds.has(userKey);
+
+        const subtitleParts = [];
+        if (user.jobTitle) {
+          subtitleParts.push(user.jobTitle);
+          if (user.company) subtitleParts.push(user.company);
+        } else if (user.company) {
+          subtitleParts.push(user.company);
+        } else if (user.role) {
+          subtitleParts.push(formatDisplayRole(user.role, "Member"));
+        }
+        const subtitle = subtitleParts.join(" · ");
+        const locationLabel = user.location || user.state || null;
+        const schoolLabel = user.school || null;
+        const skills = Array.isArray(user.skills) ? user.skills : [];
+        const visibleSkills = skills.slice(0, MAX_VISIBLE_SKILLS);
+        const remainingSkills = Math.max(0, skills.length - MAX_VISIBLE_SKILLS);
 
         return (
           <div
             key={user.id}
-            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3.5 sm:p-4 bg-gray-50 hover:bg-gray-100/80 rounded-xl transition-all duration-200 border border-transparent hover:border-gray-200 min-w-0"
+            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3.5 sm:p-4 bg-gray-50 hover:bg-gray-100/80 rounded-xl transition-all duration-200 border border-gray-100 hover:border-gray-200 min-w-0"
           >
             <button
               type="button"
               onClick={() => onViewProfile(user.id)}
-              className="flex items-center gap-3 sm:gap-4 min-w-0 text-left hover:opacity-90 w-full sm:w-auto flex-1 cursor-pointer"
+              className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 text-left hover:opacity-90 w-full sm:w-auto flex-1 cursor-pointer"
             >
               <img
                 src={getAuthorProfileImageUrl(user)}
                 alt={user.name}
-                className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs"
+                className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full object-cover ring-2 ring-white shadow-xs mt-0.5 sm:mt-0"
               />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <h3 className="font-semibold text-[#1A3E32] text-sm sm:text-base truncate hover:text-[#16730F] transition-colors">
                   <DisplayNameWithBadge
                     user={user}
@@ -1115,41 +1764,88 @@ const PeopleList = ({
                     badgeSize="xs"
                   />
                 </h3>
-                <p className="text-xs sm:text-sm text-gray-600 truncate">
-                  {user.jobTitle || "Professional"}
-                </p>
+                {subtitle && (
+                  <p className="text-xs sm:text-sm font-medium text-gray-700 truncate">
+                    {subtitle}
+                  </p>
+                )}
+                {(locationLabel || schoolLabel) && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                    {locationLabel && (
+                      <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                        <FaMapMarkerAlt className="h-3 w-3 text-[#16730F]/75 shrink-0" />
+                        <span className="truncate">{locationLabel}</span>
+                      </span>
+                    )}
+                    {schoolLabel && (
+                      <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                        <FaGraduationCap className="h-3.5 w-3.5 text-[#16730F]/75 shrink-0" />
+                        <span className="truncate">{schoolLabel}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+                {visibleSkills.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {visibleSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="px-2 py-0.5 rounded-md bg-[#EAF4E9] text-[#1A3E32] text-[11px] font-medium max-w-[140px] truncate"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                    {remainingSkills > 0 && (
+                      <span className="text-[11px] font-medium text-gray-500">
+                        +{remainingSkills}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </button>
 
-            <button
-              type="button"
-              disabled={isConnecting || isConnected}
-              onClick={() => onSendRequest(user.id, user.name)}
-              className={`w-full sm:w-auto shrink-0 px-5 py-2.5 min-h-[44px] rounded-lg transition-all duration-200 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer ${
-                isConnected
-                  ? "bg-emerald-600 text-white cursor-default"
-                  : isConnecting
-                  ? "bg-[#16730F]/80 text-white cursor-wait opacity-90"
-                  : "bg-[#16730F] text-white hover:bg-[#145a0c] active:scale-95 shadow-xs"
-              }`}
-            >
-              {isConnected ? (
-                <>
-                  <FaCheck className="h-3.5 w-3.5" />
-                  <span>Connected</span>
-                </>
-              ) : isConnecting ? (
-                <>
-                  <FaSpinner className="animate-spin h-3.5 w-3.5" />
-                  <span>Connecting...</span>
-                </>
-              ) : (
-                <>
-                  <FaUserPlus className="h-3.5 w-3.5" />
-                  <span>Connect</span>
-                </>
-              )}
-            </button>
+            {isAlreadyConnected ? (
+              <span className="w-full sm:w-auto shrink-0 px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 bg-[#EAF4E9] text-[#16730F] border border-[#16730F]/20">
+                <FaCheck className="h-3.5 w-3.5" />
+                <span>Connected</span>
+              </span>
+            ) : isPendingRequest ? (
+              <span className="w-full sm:w-auto shrink-0 px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 bg-gray-100 text-gray-600 border border-gray-200">
+                <FaClock className="h-3.5 w-3.5" />
+                <span>Request Sent</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isConnecting || isJustConnected}
+                onClick={() => onSendRequest(user.id, user.name)}
+                className={`w-full sm:w-auto shrink-0 px-5 py-2.5 min-h-[42px] rounded-xl transition-all duration-200 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer ${
+                  isJustConnected
+                    ? "bg-emerald-600 text-white cursor-default"
+                    : isConnecting
+                      ? "bg-[#16730F]/80 text-white cursor-wait opacity-90"
+                      : "bg-[#16730F] text-white hover:bg-[#145a0c] active:scale-95 shadow-xs"
+                }`}
+              >
+                {isJustConnected ? (
+                  <>
+                    <FaCheck className="h-3.5 w-3.5" />
+                    <span>Connected</span>
+                  </>
+                ) : isConnecting ? (
+                  <>
+                    <FaSpinner className="animate-spin h-3.5 w-3.5" />
+                    <span>Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <FaUserPlus className="h-3.5 w-3.5" />
+                    <span>Connect</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         );
       })}
