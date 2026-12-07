@@ -16,6 +16,8 @@ export function AutocompleteInput({
   fieldName,
   staticOptions = [],
   type = "text",
+  allowCustom = true,
+  fetchRemoteSuggestions = true,
 }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -27,7 +29,18 @@ export function AutocompleteInput({
     extraContainRefs: [containerRef],
   });
 
+  const isRestrictedCategoryField =
+    formName === "skills" && fieldName === "category";
+  const shouldFetchRemote =
+    fetchRemoteSuggestions && !isRestrictedCategoryField;
+  const canAddCustom = allowCustom && !isRestrictedCategoryField;
+
   useEffect(() => {
+    if (!shouldFetchRemote) {
+      setSuggestions([]);
+      return undefined;
+    }
+
     let cancelled = false;
 
     const fetchSuggestions = async () => {
@@ -48,7 +61,7 @@ export function AutocompleteInput({
     return () => {
       cancelled = true;
     };
-  }, [formName, fieldName, value]);
+  }, [formName, fieldName, value, shouldFetchRemote]);
 
   const filteredOptions = useMemo(() => {
     const merged = [
@@ -69,7 +82,7 @@ export function AutocompleteInput({
   const hasExactMatch = filteredOptions.some(
     (opt) => opt.toLowerCase() === trimmedValue.toLowerCase(),
   );
-  const showAddOption = trimmedValue && !hasExactMatch;
+  const showAddOption = canAddCustom && Boolean(trimmedValue) && !hasExactMatch;
 
   const selectOption = (option) => {
     onChange({ target: { value: option } });

@@ -1,5 +1,39 @@
 # Git Work Log
 
+## 2026-12-07 10:03 (WAT) — Make Skills Category strictly select-only and strip invalid typed categories
+
+- **Repo**: `bejite-frontend` (branch: `dev.emma`)
+- **Summary**: Replaced the free-text Skill Category input on `/skills` and `/edit-profile/skills` with a strict select-only dropdown backed solely by the 9 official categories (`Internship`, `Entry-Level`, `Junior`, `Mid-Level`, `Senior`, `Lead`, `Manager`, `Director`, `Executive (C-Level)`), stopped fetching user-typed category suggestions from `/api/cv-builder/suggestions/skills/category`, and sanitized previously typed-in invalid categories from saved skill displays and profile views.
+- **Changed**: `src/data/skillsData.js`, `src/utils/profileSkills.js`, `src/components/forms/AutocompleteInput.jsx`, `src/pages/jobseekerSignup/cvBuilder/Skills.jsx`, `Admin-frontend/src/data/skillsData.js`, `Admin-frontend/src/utils/profileSkills.js`, `Admin-frontend/src/components/forms/AutocompleteInput.jsx`, `src/utils/skillCategories.test.js`, `e2e/skills-category-select.spec.js`, `playwright.config.js`.
+- **Conventional type** (for next commit): `fix` + scope `cv`
+
+### Proposed Commit Message
+
+```
+fix(cv): make skill category select-only and remove invalid custom categories
+
+The Skills form previously used a free-text autocomplete input for the
+Category field, which let users type arbitrary text (like "gssh" or
+"Frontend") and pulled previously typed entries (such as "Administrative
+skill" and "Social media management,content creator and digital
+marketing") back into the dropdown for everyone.
+
+- Replaced the Skill Category input with a strict select-only dropdown
+  limited to the 9 official categories (Internship, Entry-Level, Junior,
+  Mid-Level, Senior, Lead, Manager, Director, Executive (C-Level)),
+  disabling typing, "+ Add" creation, and remote suggestion fetching.
+- Added category whitelist normalization in `skillsData.js` and
+  `profileSkills.js` (and mirrored it in `Admin-frontend`) so previously
+  typed custom categories are stripped from skill badges across profiles
+  and the Skills editor, with an inline select prompt to assign a valid
+  category on legacy saved skills.
+- Added unit tests and a Playwright end-to-end test verifying the
+  select-only dropdown, blocked remote category suggestions, and cleanup
+  of legacy typed categories.
+```
+
+---
+
 ## 2026-12-06 23:38 (WAT) — Add multi-criteria connections search and subscription-gated recruiter interview invitations
 
 - **Repo**: `bejite-frontend` (branch: `dev.emma`)
