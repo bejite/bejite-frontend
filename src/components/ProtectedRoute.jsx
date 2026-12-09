@@ -43,7 +43,7 @@ const ProtectedRoute = ({ children, requireVerified = false, requiredRole = null
       (required === "recruiter" && recruiterRoles.has(role));
     if (!ok) {
       toast.error('You do not have permission to access this page');
-      return <Navigate to="/resume" replace />;
+      return <Navigate to="/news-feed" replace />;
     }
   }
 

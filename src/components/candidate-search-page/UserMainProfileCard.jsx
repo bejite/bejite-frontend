@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaComment, FaChevronDown } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -17,6 +17,8 @@ import CandidateJobPreferences from './CandidateJobPreferences';
 import CandidateContactInfo from './CandidateContactInfo';
 import { formatDisplayPersonName, formatDisplayRole } from '../../utils/personDisplayName';
 import DisplayNameWithBadge from '../DisplayNameWithBadge';
+import CvCompletionCard from '../cv/CvCompletionCard';
+import { calculateCvCompletion } from '../../utils/cvCompletion';
 import { getFormattedCandidateProfileFields } from '../../utils/displayFormatUtils';
 
 const UserMainProfileCard = ({ candidateId, connectUserId: connectUserIdProp }) => {
@@ -82,6 +84,18 @@ const UserMainProfileCard = ({ candidateId, connectUserId: connectUserIdProp }) 
 
     load();
   }, [candidateId]);
+
+  const cvCompletion = useMemo(
+    () =>
+      candidate
+        ? calculateCvCompletion({
+            profile: profileUser,
+            cv: cvData,
+            candidate,
+          })
+        : null,
+    [profileUser, cvData, candidate],
+  );
 
   if (loading) {
     return <Loader fullscreen={false} description="Loading full profile..." />;
@@ -159,7 +173,14 @@ const UserMainProfileCard = ({ candidateId, connectUserId: connectUserIdProp }) 
         photoPath={photoPath}
         candidate={candidate}
         connectUserIdProp={connectUserIdProp}
+        cvCompletion={cvCompletion}
         onOpenPhotoViewer={() => setIsPhotoViewerOpen(true)}
+      />
+
+      <CvCompletionCard
+        completion={cvCompletion}
+        variant="card"
+        interactive={false}
       />
 
       {aboutText && (
@@ -229,6 +250,7 @@ const ProfileHeaderCard = ({
   photoPath,
   candidate,
   connectUserIdProp,
+  cvCompletion = null,
   onOpenPhotoViewer,
 }) => {
   const navigate = useNavigate();
@@ -294,7 +316,12 @@ const ProfileHeaderCard = ({
               badgeSize="md"
             />
           </h1>
-          <p className="text-[#16730F] font-medium mt-1">{formatDisplayRole('jobseeker')}</p>
+          <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap mt-1">
+            <p className="text-[#16730F] font-medium">{formatDisplayRole('jobseeker')}</p>
+            {cvCompletion && (
+              <CvCompletionCard completion={cvCompletion} variant="pill" />
+            )}
+          </div>
           {title && <p className="text-gray-600 mt-1">{title}</p>}
           {location && (
             <p className="text-sm text-gray-500 mt-1">📍 {location}</p>

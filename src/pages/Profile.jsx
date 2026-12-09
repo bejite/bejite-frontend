@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import {
   FaEdit,
@@ -57,6 +57,8 @@ import ProfilePostsSection from "../components/ProfilePostsSection";
 import DisplayNameWithBadge from "../components/DisplayNameWithBadge";
 import MutualConnectionsModal from "../components/MutualConnectionsModal";
 import ProfileVerifiedBadgeCard from "../components/profile/ProfileVerifiedBadgeCard";
+import CvCompletionCard from "../components/cv/CvCompletionCard";
+import { calculateCvCompletion } from "../utils/cvCompletion";
 import { userHasVerifiedBadge } from "../utils/verifiedBadge";
 
 import { formatCompactCount as formatConnectionCount, formatFullCount } from "../utils/formatCompactCount";
@@ -229,6 +231,7 @@ const Profile = () => {
   const { user: authUser } = useAuth();
   const [profileData, setProfileData] = useState(null);
   const [cvData, setCvData] = useState(null);
+  const [jobTypeData, setJobTypeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profileAccessCode, setProfileAccessCode] = useState(null);
@@ -257,6 +260,7 @@ const Profile = () => {
       let profileFound = false;
       let merged = null;
       let cv = null;
+      let jobType = null;
 
       if (userId) {
         const preview = profileFromSearchPreview(
@@ -312,6 +316,23 @@ const Profile = () => {
             }
           } catch {
             /* optional CV fallback */
+          }
+        }
+
+        const resolvedRoleForCv = String(
+          merged?.role || (viewingOwn ? currentUser?.role : "") || "",
+        ).toLowerCase();
+        if (resolvedRoleForCv !== "recruiter") {
+          try {
+            const { data: jobTypeRes } = await axiosInstance.get(
+              `/api/cv-builder/job-type/${targetUserId}`,
+            );
+            if (isCancelled()) return;
+            if (jobTypeRes?.success && jobTypeRes?.data) {
+              jobType = jobTypeRes.data;
+            }
+          } catch {
+            /* optional job preferences */
           }
         }
       }
@@ -403,6 +424,7 @@ const Profile = () => {
         }
         setProfileData(merged);
         setCvData(cv);
+        setJobTypeData(jobType);
       }
 
       if (!profileFound) {
@@ -423,6 +445,7 @@ const Profile = () => {
     // Drop the previous profile immediately so we never flash the wrong photo.
     setProfileData(null);
     setCvData(null);
+    setJobTypeData(null);
     setAvatarCandidates([]);
     setAvatarIndex(0);
     setIsPhotoViewerOpen(false);
@@ -463,6 +486,15 @@ const Profile = () => {
   const isJobseekerProfile = viewedRole === "jobseeker";
   const isRecruiterProfile = viewedRole === "recruiter";
   const displayHandle = formatDisplayHandle(profileData);
+
+  const cvCompletion = useMemo(() => {
+    if (!isJobseekerProfile || !profileData) return null;
+    return calculateCvCompletion({
+      profile: profileData,
+      cv: cvData,
+      jobType: jobTypeData,
+    });
+  }, [isJobseekerProfile, profileData, cvData, jobTypeData]);
 
   useEffect(() => {
     const nextCandidates = buildAvatarCandidates(profileAvatarStored);
@@ -716,6 +748,13 @@ const Profile = () => {
                     ></span>
                     {formatRoleAndMode(viewedRole, viewedMode)}
                   </span>
+
+                  {cvCompletion && (
+                    <CvCompletionCard
+                      completion={cvCompletion}
+                      variant="pill"
+                    />
+                  )}
                 </div>
 
                 {/* Company Name Badge */}
@@ -869,6 +908,17 @@ const Profile = () => {
             >
               <FaFileAlt className="text-xs" />
               <span>CV & Experiences</span>
+              {cvCompletion && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                    activeTab === "cv"
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-50 text-[#16730F] border border-emerald-200/80"
+                  }`}
+                >
+                  {cvCompletion.percentage}%
+                </span>
+              )}
             </button>
           )}
 
@@ -1038,6 +1088,18 @@ const Profile = () => {
 
           {/* Sidebar Column – appears before posts on mobile, sticky floating right column on desktop */}
           <div className="lg:col-span-1 space-y-5 order-2 lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:overflow-x-hidden nfl-scroll lg:pr-1">
+            {isJobseekerProfile && cvCompletion && (
+              <CvCompletionCard
+                completion={cvCompletion}
+                variant="card"
+                interactive={isViewingOwnProfile}
+                isEditMode={true}
+                defaultExpanded={
+                  isViewingOwnProfile && cvCompletion.percentage < 100
+                }
+              />
+            )}
+
             {isViewingOwnProfile &&
               !userHasVerifiedBadge(profileData) &&
               !userHasVerifiedBadge(user) && (

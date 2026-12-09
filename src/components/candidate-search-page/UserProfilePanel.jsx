@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axiosInstance from "../../utils/axiosInstance";
 import { pickAuthorProfilePhoto } from "../../utils/profileImageUtils";
 import { profilePhotoUrl } from "../../utils/profilePhotoUrl";
@@ -33,6 +33,8 @@ import {
 } from "react-icons/fa";
 import { formatDisplayPersonName, formatDisplayRole } from "../../utils/personDisplayName";
 import DisplayNameWithBadge from "../DisplayNameWithBadge";
+import CvCompletionCard from "../cv/CvCompletionCard";
+import { calculateCvCompletion } from "../../utils/cvCompletion";
 import AvailabilityStatusDot from "./AvailabilityStatusDot";
 import {
   getFormattedCandidateProfileFields,
@@ -175,6 +177,17 @@ const UserProfilePanel = ({ candidateId, connectUserId: connectUserIdProp, onVie
     fetchCandidateDetails();
   }, [candidateId]);
 
+  const cvCompletion = useMemo(
+    () =>
+      candidate
+        ? calculateCvCompletion({
+            cv: candidate._cv ?? null,
+            candidate,
+          })
+        : null,
+    [candidate],
+  );
+
   if (loading) {
     return (
       <div className="w-full px-4 sm:px-6 md:px-8 py-6 bg-[#F5F5F5] mt-1">
@@ -246,10 +259,19 @@ const UserProfilePanel = ({ candidateId, connectUserId: connectUserIdProp, onVie
         />
         <ProfileStats
           candidate={candidate}
+          cvCompletion={cvCompletion}
           connectUserIdProp={connectUserIdProp}
           onViewMainProfile={onViewMainProfile}
         />
         <Divider />
+
+        <div className="mb-4">
+          <CvCompletionCard
+            completion={cvCompletion}
+            variant="banner"
+            className="!max-w-none !mb-0"
+          />
+        </div>
 
         {educationRows?.length > 0 ? (
           <ProfileSection title="Education">
@@ -397,7 +419,7 @@ const ProfileHeader = ({ candidate, onOpenPhotoViewer }) => {
   );
 };
 
-const ProfileStats = ({ candidate, connectUserIdProp, onViewMainProfile }) => {
+const ProfileStats = ({ candidate, cvCompletion = null, connectUserIdProp, onViewMainProfile }) => {
   const displayName = formatDisplayPersonName(candidate, "Candidate");
   const profile = getFormattedCandidateProfileFields(candidate);
   const connectUserId =
@@ -427,13 +449,16 @@ const ProfileStats = ({ candidate, connectUserIdProp, onViewMainProfile }) => {
 
   return (
   <div className="px-4 sm:px-8 mt-[-60px] sm:mt-[-40px]">
-    <div className="flex gap-2 items-center">
+    <div className="flex gap-2 items-center flex-wrap">
       <p className="text-[#6B8E23] font-semibold text-[16px]">
         <DisplayNameWithBadge user={candidate} fallback={displayName} badgeSize="xs" />
       </p>
       <p className="text-[#E09A36] font-semibold text-[10px]">
         • {formatDisplayRole("jobseeker")}
       </p>
+      {cvCompletion && (
+        <CvCompletionCard completion={cvCompletion} variant="pill" />
+      )}
     </div>
 
     {profile.bio && (

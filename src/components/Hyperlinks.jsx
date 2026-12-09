@@ -13,7 +13,7 @@ export default function Hyperlinks() {
           About
         </Link>
         <div className={borderStyle} aria-hidden="true" />
-        <Link to="/Teams" className={linkStyle}>
+        <Link to="/teams" className={linkStyle}>
           Team
         </Link>
         <div className={borderStyle} aria-hidden="true" />
@@ -21,7 +21,7 @@ export default function Hyperlinks() {
           Privacy Policy
         </Link>
         <div className={borderStyle} aria-hidden="true" />
-        <HashLink to="/about#how-to-use-bejite" className={linkStyle}>
+        <HashLink smooth to="/about#how-to-use-bejite" className={linkStyle}>
           How to use Bejite
         </HashLink>
         <div className={borderStyle} aria-hidden="true" />

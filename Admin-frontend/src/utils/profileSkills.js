@@ -1,3 +1,5 @@
+import { normalizeSkillCategory } from '../data/skillsData.js';
+
 /**
  * Collect the best available skills payload from profile / CV / candidate sources.
  *
@@ -58,10 +60,7 @@ const skillObjectToEntries = (skill) => {
       '',
   ).trim();
 
-  const category =
-    skill.category != null && String(skill.category).trim() !== ''
-      ? String(skill.category).trim()
-      : null;
+  const category = normalizeSkillCategory(skill.category);
   const experience =
     skill.experience != null && String(skill.experience).trim() !== ''
       ? String(skill.experience).trim()

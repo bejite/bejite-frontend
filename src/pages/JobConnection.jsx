@@ -53,7 +53,7 @@ const JobConnection = () => {
 
       if (res.ok) {
         toast.success(data.message || "Signup completed!");
-        navigate("/"); // redirect to login
+        navigate("/news-feed", { replace: true });
       } else {
         toast.error(data.error || "Failed to complete signup.");
       }

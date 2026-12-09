@@ -5,7 +5,7 @@ import MemberCard from '../components/MemberCard';
 import { toast } from 'react-toastify';
 import Loader from '../components/ui/Loader';
 import axiosInstance from '../utils/axiosInstance';
-import { updateUser } from '../features/auth/authSlice';
+import { hydrateAuth, updateUser } from '../features/auth/authSlice';
 import { getAccessToken } from '../utils/tokenManager';
 
 const EmployerOpt = () => {
@@ -123,6 +123,7 @@ const EmployerOpt = () => {
             localStorage.setItem('user', JSON.stringify(normalizedUser));
             console.log('[EmployerOpt] Stored normalized user after complete-signup:', normalizedUser);
 
+            dispatch(hydrateAuth());
             dispatch(updateUser(normalizedUser));
 
             toast.success('Registration successful');
@@ -137,6 +138,8 @@ const EmployerOpt = () => {
                     normalizedUser.lastName !== undefined && normalizedUser.lastName !== null
                         ? normalizedUser.lastName
                         : resolvedLastName,
+                role: normalizedUser.role || resolvedRole,
+                mode: normalizedUser.mode || mode,
             };
 
             if (mode === 'individual') {
@@ -144,7 +147,6 @@ const EmployerOpt = () => {
                 navigate('/individual/basic-details', {
                     state: navState,
                 });
-            
             } else if (mode === 'corporate') {
                 console.log('[EmployerOpt] Navigating to corporate basic-details with state:', navState);
                 navigate('/corporate/basic-details', {

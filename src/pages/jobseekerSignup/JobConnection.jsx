@@ -241,7 +241,7 @@ const JobConnection = () => {
       }
 
       toast.success(data?.message || "Signup completed successfully!");
-      navigate("/resume", {
+      navigate("/news-feed", {
         state: {
           email: normalizedUser.email,
           firstName: normalizedUser.firstName,
