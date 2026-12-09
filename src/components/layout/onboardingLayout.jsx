@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import StepTabs from "../StepTabs";
 import ProgressBar from "../ProgressBar";
+import CvCompletionCard from "../cv/CvCompletionCard";
 
 const OnboardingLayout = ({
   children,
@@ -10,9 +11,13 @@ const OnboardingLayout = ({
   handleStepClick,
   getPath,
   isEditMode,
+  cvCompletion,
 }) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const outletContext = useOutletContext();
+  const resolvedCvCompletion =
+    cvCompletion ?? outletContext?.cvCompletion ?? null;
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -46,6 +51,13 @@ const OnboardingLayout = ({
               isEditMode={isEditMode}
             />
             <ProgressBar currentStep={currentStep} totalSteps={steps.length} />
+            {resolvedCvCompletion && (
+              <CvCompletionCard
+                completion={resolvedCvCompletion}
+                variant="banner"
+                isEditMode={Boolean(isEditMode)}
+              />
+            )}
           </>
         )}
         {children}

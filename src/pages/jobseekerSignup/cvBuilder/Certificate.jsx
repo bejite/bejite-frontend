@@ -52,7 +52,7 @@ function Certificate() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const { currentStep, isEditMode, cvData, getPath } = useOutletContext();
+  const { currentStep, isEditMode, cvData, getPath, refreshCvData } = useOutletContext();
   const { id: localUserId } = useLocalStorage("user");
   const userId = user?.id || localUserId;
 
@@ -195,6 +195,7 @@ function Certificate() {
 
     setSavedCertificates((prev) => [...prev, savedEntry]);
     clearForm();
+    refreshCvData?.();
     return savedEntry;
   };
 
@@ -471,6 +472,7 @@ function Certificate() {
               );
             }
             setSavedCertificates((prev) => prev.filter((_, idx) => idx !== index));
+            refreshCvData?.();
             toast.success("Certificate removed");
             setCertToDelete(null);
           } catch (error) {

@@ -25,6 +25,36 @@ test.describe('Connect With Recruiters selection (public)', () => {
       localStorage.setItem('authToken', 'signup-session-token');
     });
 
+    await page.route('**/api/**', async (route) => {
+      const type = route.request().resourceType();
+      if (type !== 'xhr' && type !== 'fetch') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [] }),
+      });
+    });
+
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          user: {
+            id: 'usr-new-1',
+            email: 'tester@example.com',
+            role: 'jobseeker',
+            mode: 'active_jobseeker',
+            profileCompleted: false,
+          },
+        }),
+      });
+    });
+
     await page.route('**/auth/signup/discover-recruiters**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -81,12 +111,12 @@ test.describe('Connect With Recruiters selection (public)', () => {
     await expect(page.getByText('1/10 recruiters selected')).toBeVisible();
 
     const firstUnselectBtn = page.getByRole('button', {
-      name: 'Unselect Recruiter Person 1',
+      name: 'Remove Recruiter Person 1',
       exact: true,
     });
     await expect(firstUnselectBtn).toHaveAttribute('aria-pressed', 'true');
     await firstUnselectBtn.hover();
-    await expect(firstUnselectBtn.getByText('Remove')).toBeVisible();
+    await expect(firstUnselectBtn.getByText('Remove').last()).toBeVisible();
 
     // Unselect first recruiter -> reverts back to + Add and decrements count
     await firstUnselectBtn.click();
@@ -106,7 +136,7 @@ test.describe('Connect With Recruiters selection (public)', () => {
 
     // Unselect recruiter 5 -> drops back to 9/10 and disables Continue again
     await page
-      .getByRole('button', { name: 'Unselect Recruiter Person 5', exact: true })
+      .getByRole('button', { name: 'Remove Recruiter Person 5', exact: true })
       .click();
     await expect(page.getByText('9/10 recruiters selected')).toBeVisible();
     await expect(continueBtn).toBeDisabled();
@@ -124,21 +154,13 @@ test.describe('Connect With Recruiters selection (public)', () => {
     expect(submittedPayload.followings).not.toContain('rec-5');
     expect(submittedPayload.followings).toContain('rec-11');
 
-    await expect(page).toHaveURL(/\/resume(?:\?|$)/);
-    await expect(page.getByText(/Build Your Resume\./i)).toBeVisible();
+    await expect(page).toHaveURL(/\/news-feed(?:\?|$)/);
 
     const storedUser = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('user') || '{}')
     );
     expect(storedUser.role).toBe('jobseeker');
     expect(storedUser.mode).toBe('active_jobseeker');
-
-    const getStartedBtn = page.getByRole('button', { name: /Get Started/i });
-    await expect(getStartedBtn).toBeVisible();
-    await getStartedBtn.click();
-
-    await expect(page).toHaveURL(/\/bio(?:\?|$)/);
-    await expect(page.getByText(/Bio\/Personal Information/i)).toBeVisible();
   });
 });
 

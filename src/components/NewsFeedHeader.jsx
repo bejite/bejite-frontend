@@ -291,7 +291,9 @@ const NewsFeedHeader = ({ user: propUser }) => {
           .get(`/api/connections/search?q=${encodeURIComponent(query)}&limit=5`)
           .then((response) => ({
             type: "people",
-            results: filterAdminUsersFromSearch(response.data.users || []).map(
+            results: filterAdminUsersFromSearch(
+              response.data?.users || response.data?.data || [],
+            ).map(
               (u) => ({
                 type: "people",
                 id: u.id,

@@ -16,6 +16,8 @@ export function AutocompleteInput({
   fieldName,
   staticOptions = [],
   type = "text",
+  allowCustom = true,
+  fetchRemoteSuggestions = true,
 }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -27,7 +29,17 @@ export function AutocompleteInput({
     extraContainRefs: [containerRef],
   });
 
+  const isRestrictedCategoryField =
+    formName === "skills" && fieldName === "category";
+  const shouldFetchRemote =
+    fetchRemoteSuggestions && !isRestrictedCategoryField;
+  const canAddCustom = allowCustom && !isRestrictedCategoryField;
+
   useEffect(() => {
+    if (!shouldFetchRemote) {
+      return undefined;
+    }
+
     let cancelled = false;
 
     const fetchSuggestions = async () => {
@@ -48,12 +60,13 @@ export function AutocompleteInput({
     return () => {
       cancelled = true;
     };
-  }, [formName, fieldName, value]);
+  }, [formName, fieldName, value, shouldFetchRemote]);
 
   const filteredOptions = useMemo(() => {
+    const remoteSuggestions = shouldFetchRemote ? suggestions : [];
     const merged = [
       ...new Set(
-        [...staticOptions, ...suggestions].filter(
+        [...staticOptions, ...remoteSuggestions].filter(
           (opt) => opt && opt !== "Not Available",
         ),
       ),
@@ -63,13 +76,13 @@ export function AutocompleteInput({
     return merged
       .filter((opt) => opt.toLowerCase().includes(query))
       .slice(0, 15);
-  }, [staticOptions, suggestions, value]);
+  }, [staticOptions, suggestions, shouldFetchRemote, value]);
 
   const trimmedValue = value.trim();
   const hasExactMatch = filteredOptions.some(
     (opt) => opt.toLowerCase() === trimmedValue.toLowerCase(),
   );
-  const showAddOption = trimmedValue && !hasExactMatch;
+  const showAddOption = canAddCustom && Boolean(trimmedValue) && !hasExactMatch;
 
   const selectOption = (option) => {
     onChange({ target: { value: option } });
