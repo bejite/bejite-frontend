@@ -80,6 +80,12 @@ export const AUDIENCE_OPTIONS = [
   },
 ];
 
+import {
+  COMPANY_AGE_OPTIONS,
+  COMPANY_EMPLOYEE_COUNT_OPTIONS,
+  COMPANY_SECTOR_OPTIONS,
+} from "../../../constants/companyProfileOptions";
+
 export const TARGET_INDUSTRIES = [
   "Technology",
   "Fintech",
@@ -88,6 +94,10 @@ export const TARGET_INDUSTRIES = [
   "Healthcare",
   "Banking",
 ];
+
+export const TARGET_SECTORS = COMPANY_SECTOR_OPTIONS;
+export const TARGET_EMPLOYEE_COUNTS = COMPANY_EMPLOYEE_COUNT_OPTIONS;
+export const TARGET_COMPANY_AGES = COMPANY_AGE_OPTIONS;
 
 export const TARGET_ROLES = [
   "Recruiter",

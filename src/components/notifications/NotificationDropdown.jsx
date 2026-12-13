@@ -16,6 +16,10 @@ import {
 import { getUser } from "../../utils/tokenManager";
 import { getRecruiterIdUploadPath } from "../../utils/recruiterProfilePaths";
 import { classifyNavigationTarget } from "../../utils/safeNavigate";
+import {
+  isPitchNotification,
+  resolvePitchNotificationInboxUrl,
+} from "../../utils/pitchInbox";
 
 function normalizeNotificationPath(path) {
   if (!path || typeof path !== "string") return path;
@@ -54,7 +58,13 @@ function resolveNotificationLink(notification) {
 
   if (data?.postId) return getPostDetailPath(data.postId);
   if (data?.conversationId) {
-    return `/chats?conversation=${encodeURIComponent(data.conversationId)}`;
+    const pitchSuffix = data?.pitchId
+      ? `&pitchId=${encodeURIComponent(data.pitchId)}`
+      : "";
+    return `/chats?conversation=${encodeURIComponent(data.conversationId)}${pitchSuffix}`;
+  }
+  if (data?.pitchId) {
+    return `/pitch?id=${encodeURIComponent(data.pitchId)}`;
   }
   if (data?.jobId) {
     return `/job-vacancy?jobId=${encodeURIComponent(data.jobId)}`;
@@ -113,7 +123,7 @@ export default function NotificationDropdown({
     if (open) loadPreview();
   }, [open, loadPreview]);
 
-  const handleItemClick = (notification) => {
+  const handleItemClick = async (notification) => {
     if (!notification?.is_read) {
       void markNotificationRead(notification.id)
         .then(() => {
@@ -134,6 +144,31 @@ export default function NotificationDropdown({
     }
 
     setOpen(false);
+
+    let parsedData = notification?.data;
+    if (typeof parsedData === "string") {
+      try {
+        parsedData = JSON.parse(parsedData);
+      } catch {
+        parsedData = null;
+      }
+    }
+    const normalizedNotification =
+      parsedData !== notification?.data
+        ? { ...notification, data: parsedData }
+        : notification;
+
+    if (isPitchNotification(normalizedNotification)) {
+      const inboxUrl = await resolvePitchNotificationInboxUrl(
+        normalizedNotification
+      );
+      if (inboxUrl) {
+        navigate(inboxUrl);
+        onNavigate?.();
+        return;
+      }
+    }
+
     const path = resolveNotificationLink(notification);
     const target = classifyNavigationTarget(path);
     if (target.kind === "internal") {

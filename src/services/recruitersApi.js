@@ -3,6 +3,7 @@ import axiosPublic from "./axiosPublic";
 import { getUser } from "../utils/tokenManager";
 import { filterAdminUsersFromSearch } from "../utils/filterAdminUsers";
 import { formatDisplayPersonName } from "../utils/personDisplayName";
+import { extractCompanyMeta } from "../constants/companyProfileOptions";
 
 /**
  * Normalizes a raw user object into a standardized recruiter profile.
@@ -37,6 +38,8 @@ function normalizeRecruiter(user) {
     null;
 
   const userId = user.id ?? user._id ?? null;
+  const companyMeta = extractCompanyMeta(user);
+  const location = [user.city, user.country].filter(Boolean).join(", ") || user.location || "";
 
   return {
     id: userId ?? `${name}-${user.email || Math.random()}`,
@@ -48,8 +51,13 @@ function normalizeRecruiter(user) {
     role: user.role || "recruiter",
     jobTitle,
     companyName,
+    sector: companyMeta.sector,
+    employeeCount: companyMeta.employeeCount,
+    companyAge: companyMeta.companyAge,
+    companyType: companyMeta.companyType,
+    location,
     profilePhoto,
-    hasVerifiedBadge: Boolean(user.hasVerifiedBadge),
+    hasVerifiedBadge: Boolean(user.hasVerifiedBadge ?? user.has_verified_badge),
     isCorporate: Boolean(user.isCorporate || user.mode === "corporate"),
   };
 }
@@ -76,7 +84,14 @@ function isRecruiterEligibleUser(user) {
  * Excludes the currently authenticated user and non-recruiter accounts.
  * Strict: No dummy data or fake fallbacks.
  */
-export async function fetchRecruiters({ query = "", limit = 50, offset = 0 } = {}) {
+export async function fetchRecruiters({
+  query = "",
+  sector = "",
+  employeeCount = "",
+  companyAge = "",
+  limit = 50,
+  offset = 0,
+} = {}) {
   const currentUser = getUser();
   const currentUserId = String(currentUser?.id || currentUser?._id || "").trim().toLowerCase();
   const currentUserEmail = String(currentUser?.email || "").trim().toLowerCase();
@@ -88,9 +103,21 @@ export async function fetchRecruiters({ query = "", limit = 50, offset = 0 } = {
   if (email) {
     try {
       const response = await axiosPublic.get("/auth/signup/discover-recruiters", {
-        params: { email, limit, offset },
+        params: {
+          email,
+          limit,
+          offset,
+          ...(sector ? { sector } : {}),
+          ...(employeeCount ? { employee_count: employeeCount } : {}),
+          ...(companyAge ? { company_age: companyAge } : {}),
+        },
       });
-      const list = response?.data?.users || response?.data?.data || response?.data || [];
+      const list =
+        response?.data?.users ||
+        response?.data?.recruiters ||
+        response?.data?.data ||
+        response?.data ||
+        [];
       if (Array.isArray(list)) {
         collected.push(
           ...list.map((u) => (u && typeof u === "object" ? { ...u, _fromRecruiterDiscovery: true } : u))
@@ -107,7 +134,12 @@ export async function fetchRecruiters({ query = "", limit = 50, offset = 0 } = {
       const response = await axiosInstance.get("/api/connections/search", {
         params: { q: query.trim(), limit, offset },
       });
-      const list = response?.data?.users || response?.data?.data || response?.data || [];
+      const list =
+        response?.data?.users ||
+        response?.data?.recruiters ||
+        response?.data?.data ||
+        response?.data ||
+        [];
       if (Array.isArray(list)) {
         collected.push(...list);
       }
@@ -173,7 +205,28 @@ export async function fetchRecruiters({ query = "", limit = 50, offset = 0 } = {
   }
 
   const nonAdmin = filterAdminUsersFromSearch(uniqueUsers);
-  const normalized = nonAdmin.map(normalizeRecruiter).filter(Boolean);
+  let normalized = nonAdmin.map(normalizeRecruiter).filter(Boolean);
+
+  if (sector && String(sector).trim()) {
+    const sLower = String(sector).trim().toLowerCase();
+    normalized = normalized.filter(
+      (r) => String(r.sector || "").trim().toLowerCase() === sLower,
+    );
+  }
+
+  if (employeeCount && String(employeeCount).trim()) {
+    const eLower = String(employeeCount).trim().toLowerCase();
+    normalized = normalized.filter(
+      (r) => String(r.employeeCount || "").trim().toLowerCase() === eLower,
+    );
+  }
+
+  if (companyAge && String(companyAge).trim()) {
+    const aLower = String(companyAge).trim().toLowerCase();
+    normalized = normalized.filter(
+      (r) => String(r.companyAge || "").trim().toLowerCase() === aLower,
+    );
+  }
 
   if (query && query.trim()) {
     const qLower = query.trim().toLowerCase();
@@ -182,7 +235,8 @@ export async function fetchRecruiters({ query = "", limit = 50, offset = 0 } = {
       const emailMatch = r.email.toLowerCase().includes(qLower);
       const titleMatch = r.jobTitle.toLowerCase().includes(qLower);
       const companyMatch = r.companyName.toLowerCase().includes(qLower);
-      return nameMatch || emailMatch || titleMatch || companyMatch;
+      const sectorMatch = String(r.sector || "").toLowerCase().includes(qLower);
+      return nameMatch || emailMatch || titleMatch || companyMatch || sectorMatch;
     });
   }
 

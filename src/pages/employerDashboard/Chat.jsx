@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import messagingService from '../../services/messagingService'
+import { getPitch } from '../../services/pitchesApi'
 import ChatsRight from '../../components/recruterchats/chats-right'
 import ChatsLeft from '../../components/recruterchats/chats-left'
 import ChatsMiddle from '../../components/recruterchats/chats-middle'
@@ -10,6 +11,39 @@ function Chat() {
   const location = useLocation();
   const [selectedChat, setSelectedChat] = useState(null);
   const [currentView, setCurrentView] = useState('chatList'); // 'chatList', 'chatView', 'chatInfo'
+  const [pitchContext, setPitchContext] = useState(location.state?.pitchContext || null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const pitchId = location.state?.pitchContext?.id || params.get('pitchId');
+    if (!pitchId) {
+      if (location.state?.pitchContext) {
+        setPitchContext(location.state.pitchContext);
+      }
+      return;
+    }
+
+    if (
+      location.state?.pitchContext &&
+      String(location.state.pitchContext.id) === String(pitchId)
+    ) {
+      setPitchContext(location.state.pitchContext);
+      return;
+    }
+
+    let cancelled = false;
+    getPitch(pitchId)
+      .then((pitch) => {
+        if (!cancelled && pitch) {
+          setPitchContext(pitch);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [location.search, location.state?.pitchContext]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -94,6 +128,8 @@ function Chat() {
             >
               <ChatsMiddle
                 selectedChat={selectedChat}
+                pitchContext={pitchContext}
+                onDismissPitchContext={() => setPitchContext(null)}
                 onShowChatList={showChatList}
                 onShowChatInfo={showChatInfo}
               />
@@ -125,6 +161,8 @@ function Chat() {
             <div className="relative bg-white rounded-lg overflow-hidden min-h-0 h-full flex flex-col">
               <ChatsMiddle
                 selectedChat={selectedChat}
+                pitchContext={pitchContext}
+                onDismissPitchContext={() => setPitchContext(null)}
                 onShowChatList={showChatList}
                 onShowChatInfo={showChatInfo}
               />
@@ -152,6 +190,8 @@ function Chat() {
             <div className="bg-white rounded-lg overflow-hidden min-h-0 h-full flex flex-col">
               <ChatsMiddle
                 selectedChat={selectedChat}
+                pitchContext={pitchContext}
+                onDismissPitchContext={() => setPitchContext(null)}
                 onShowChatList={showChatList}
                 onShowChatInfo={showChatInfo}
               />

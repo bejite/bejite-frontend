@@ -17,6 +17,11 @@ import {
 import { formatDisplayText } from "../../utils/displayFormatUtils";
 import { profileAvatarSrc } from "../../utils/profilePhotoUrl";
 import { formatCompactCount as formatConnectionCount } from "../../utils/formatCompactCount";
+import {
+  extractCompanyMeta,
+  formatCompanyAgeLabel,
+  formatEmployeeCountLabel,
+} from "../../constants/companyProfileOptions";
 
 const MUTUAL_IDENTITY_PREVIEW = 3;
 
@@ -159,6 +164,38 @@ const ProfileIdentitySidebar = ({
               <span>{formatDisplayText(profileData.company_name)}</span>
             </p>
           )}
+
+          {/* Sector, Size & Age Pills */}
+          {isRecruiterProfile &&
+            (() => {
+              const companyMeta = extractCompanyMeta(profileData);
+              if (
+                !companyMeta.sector &&
+                !companyMeta.employeeCount &&
+                !companyMeta.companyAge
+              ) {
+                return null;
+              }
+              return (
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 max-w-[260px]">
+                  {companyMeta.sector && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-[#16730F] border border-emerald-200/80 text-[10.5px] font-semibold">
+                      {companyMeta.sector}
+                    </span>
+                  )}
+                  {companyMeta.employeeCount && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 text-[10.5px] font-medium">
+                      {formatEmployeeCountLabel(companyMeta.employeeCount)}
+                    </span>
+                  )}
+                  {companyMeta.companyAge && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 text-[10.5px] font-medium">
+                      {formatCompanyAgeLabel(companyMeta.companyAge)}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
 
           {/* Job Title / Headline */}
           {(profileData?.job_title || profileData?.title) && (

@@ -17,21 +17,40 @@ import {
   PROFILE_PHOTO_MAX_BYTES,
   getUploadSizeError,
 } from "../../utils/uploadLimits";
+import { RecruiterSelect } from "../../components/recruiter/RecruiterSelect";
+import {
+  COMPANY_AGE_OPTIONS,
+  COMPANY_EMPLOYEE_COUNT_OPTIONS,
+  COMPANY_SECTOR_OPTIONS,
+  extractCompanyMeta,
+} from "../../constants/companyProfileOptions";
 
 const ProfileSetup = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { currentStep, isEditMode, recruiterData, getPath } = useOutletContext();
   const { user: authUser } = useAuth();
-  const { updateProfileSetup, uploadProfilePhoto } = useRecruiterProfile();
+  const { updateProfileSetup, updateCompanyDetails, uploadProfilePhoto } = useRecruiterProfile();
 
   const steps = ["Basic Details", "Profile Setup", "Location"];
 
   const [dataLoaded, setDataLoaded] = useState(false);
 
-  const [formData, setFormData] = useState({
-    nickname: "",
-    summary: "",
+  const [formData, setFormData] = useState(() => {
+    let stored = {};
+    try {
+      stored = JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+      stored = {};
+    }
+    const meta = extractCompanyMeta(stored);
+    return {
+      nickname: "",
+      summary: "",
+      sector: meta.sector,
+      employee_count: meta.employeeCount,
+      company_age: meta.companyAge,
+    };
   });
   const [imagePreview, setImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
@@ -42,9 +61,13 @@ const ProfileSetup = () => {
 
     const loadEditData = async () => {
       if (recruiterData) {
+        const meta = extractCompanyMeta(recruiterData);
         setFormData({
           nickname: recruiterData.nickname || "",
           summary: recruiterData.summary || "",
+          sector: meta.sector || "",
+          employee_count: meta.employeeCount || "",
+          company_age: meta.companyAge || "",
         });
         const fromProfile =
           recruiterData.profile_photo || recruiterData.profilePhoto;
@@ -106,10 +129,44 @@ const ProfileSetup = () => {
     }
 
     const submitProfileSequence = async () => {
+      const sector = String(formData.sector || "").trim();
+      const employee_count = String(formData.employee_count || "").trim();
+      const company_age = String(formData.company_age || "").trim();
+
       await updateProfileSetup({
         nickname: formData.nickname.trim(),
         summary: formData.summary.trim(),
+        ...(sector ? { sector, industry_sector: sector } : {}),
+        ...(employee_count
+          ? { employee_count, company_size: employee_count }
+          : {}),
+        ...(company_age ? { company_age, age_of_company: company_age } : {}),
       });
+
+      if (sector || employee_count || company_age) {
+        await updateCompanyDetails({
+          ...(sector ? { sector, industry_sector: sector } : {}),
+          ...(employee_count
+            ? { employee_count, company_size: employee_count }
+            : {}),
+          ...(company_age ? { company_age, age_of_company: company_age } : {}),
+        }).catch(() => null);
+
+        const patch = {
+          ...(sector ? { sector, industry_sector: sector } : {}),
+          ...(employee_count
+            ? { employee_count, company_size: employee_count }
+            : {}),
+          ...(company_age ? { company_age, age_of_company: company_age } : {}),
+        };
+        dispatch(updateUser(patch));
+        try {
+          const stored = JSON.parse(localStorage.getItem("user") || "{}");
+          localStorage.setItem("user", JSON.stringify({ ...stored, ...patch }));
+        } catch {
+          /* ignore */
+        }
+      }
 
       if (imageFile) {
         const photoRes = await uploadProfilePhoto(imageFile);
@@ -213,6 +270,43 @@ const ProfileSetup = () => {
               maxLength={500}
               className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#16730F] focus:border-transparent transition-all shadow-sm resize-none"
             />
+          </div>
+
+          <div className="pt-2 border-t border-gray-100 space-y-4">
+            <p className="text-xs text-gray-500">
+              Optional — help candidates target relevant pitches to your business.
+            </p>
+            <RecruiterSelect
+              label="SECTOR / INDUSTRY"
+              name="sector"
+              value={formData.sector}
+              onChange={handleChange}
+              options={COMPANY_SECTOR_OPTIONS}
+              placeholder="Select your primary sector"
+              optional
+              searchable
+              creatable
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <RecruiterSelect
+                label="NUMBER OF EMPLOYEES"
+                name="employee_count"
+                value={formData.employee_count}
+                onChange={handleChange}
+                options={COMPANY_EMPLOYEE_COUNT_OPTIONS}
+                placeholder="Select team size"
+                optional
+              />
+              <RecruiterSelect
+                label="AGE OF COMPANY / PRACTICE"
+                name="company_age"
+                value={formData.company_age}
+                onChange={handleChange}
+                options={COMPANY_AGE_OPTIONS}
+                placeholder="Select years active"
+                optional
+              />
+            </div>
           </div>
         </div>
       </div>

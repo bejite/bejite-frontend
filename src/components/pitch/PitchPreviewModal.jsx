@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
+import { getUser } from "../../utils/tokenManager";
 import PitchVideoPlayer from "./PitchVideoPlayer";
 import PitchDetailsCard from "./PitchDetailsCard";
 import SharePostModal from "../SharePostModal";
@@ -10,6 +12,11 @@ import {
   getPitchPlatformHref,
   copyPitchLink,
 } from "../../utils/pitchShare";
+import {
+  isPitchOwner,
+  notifyCreatorInboxOnPitchClick,
+  openPitchDiscussionInInbox,
+} from "../../utils/pitchInbox";
 import {
   likePitch,
   unlikePitch,
@@ -30,10 +37,16 @@ export default function PitchPreviewModal({
   initialPitch,
   allPitches = [],
 }) {
+  const reduxUser = useSelector((state) => state.auth?.user);
+  const currentUser = reduxUser || getUser() || {};
+  const navigate = useNavigate();
+
   const [pitches, setPitches] = useState(allPitches);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showShareModal, setShowShareModal] = useState(false);
   const [pitchToShare, setPitchToShare] = useState(null);
+  const [inboxBusy, setInboxBusy] = useState(false);
+  const [inboxSentIds, setInboxSentIds] = useState(() => new Set());
   /** Mobile only: which panel is enlarged — null = balanced */
   const [mobileFocus, setMobileFocus] = useState(null);
   const [isLg, setIsLg] = useState(() =>
@@ -312,10 +325,27 @@ export default function PitchPreviewModal({
   };
 
   const handleHireMe = async (pitch) => {
+    if (!pitch?.id) return;
+    setInboxBusy(true);
     try {
       const result = await recordPitchCta(pitch.id);
+      const inboxResult = await notifyCreatorInboxOnPitchClick(
+        pitch,
+        currentUser
+      );
+      if (inboxResult.sent || inboxResult.alreadyNotified) {
+        setInboxSentIds((prev) => new Set(prev).add(String(pitch.id)));
+      }
       if (result?.alreadyRecorded || result?.counted === false) {
-        toast.info("You already sent interest on this pitch.");
+        toast.info(
+          inboxResult.conversationId
+            ? "Already shared — continue the conversation anytime in Inbox."
+            : "You already sent interest on this pitch."
+        );
+      } else if (inboxResult.sent) {
+        toast.success(
+          `${pitch.creator?.name || "Creator"} received your inquiry in their Inbox.`
+        );
       } else {
         toast.success(
           `${pitch.creator?.name || "Creator"} was notified of your interest.`
@@ -323,6 +353,28 @@ export default function PitchPreviewModal({
       }
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not send inquiry"));
+    } finally {
+      setInboxBusy(false);
+    }
+  };
+
+  const handleContinueInInbox = async (pitch) => {
+    if (!pitch?.id) return;
+    setInboxBusy(true);
+    try {
+      await openPitchDiscussionInInbox({
+        navigate: (url, opts) => {
+          onClose?.();
+          navigate(url, opts);
+        },
+        pitch,
+        currentUser,
+        recordCta: true,
+      });
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not open Inbox discussion"));
+    } finally {
+      setInboxBusy(false);
     }
   };
 
@@ -427,8 +479,12 @@ export default function PitchPreviewModal({
             <PitchDetailsCard
               pitch={currentPitch}
               onHireMe={handleHireMe}
+              onContinueInInbox={handleContinueInInbox}
               onToggleLike={handleToggleLike}
               onShare={handleShare}
+              isOwner={isPitchOwner(currentPitch, currentUser)}
+              inboxBusy={inboxBusy}
+              inboxSent={inboxSentIds.has(String(currentPitch.id))}
               mobileSize={isLg ? "desktop" : cardSize}
               scrollContainerRef={cardScrollRef}
               onScrollIntent={(deltaY) =>

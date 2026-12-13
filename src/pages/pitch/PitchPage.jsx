@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import NewsFeedLayout from "../../components/layout/NewsFeedLayout";
 import CreatePitchModal from "../../components/pitch/CreatePitchModal";
 import PitchSidebar from "../../components/pitch/PitchSidebar";
@@ -13,10 +13,16 @@ import { useSelector } from "react-redux";
 import { getUser } from "../../utils/tokenManager";
 import { toast } from "react-toastify";
 import { CATEGORIES } from "./pitchData";
+import { COMPANY_SECTOR_OPTIONS } from "../../constants/companyProfileOptions";
 import {
   getPitchPlatformHref,
   copyPitchLink,
 } from "../../utils/pitchShare";
+import {
+  isPitchOwner,
+  notifyCreatorInboxOnPitchClick,
+  openPitchDiscussionInInbox,
+} from "../../utils/pitchInbox";
 import {
   getPitchFeed,
   getMyPitches,
@@ -34,6 +40,7 @@ export default function PitchPage() {
   const reduxUser = useSelector((state) => state.auth?.user);
   const localUser = getUser();
   const currentUser = reduxUser || localUser || {};
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [pitches, setPitches] = useState([]);
@@ -47,7 +54,10 @@ export default function PitchPage() {
   const [activeTab, setActiveTab] = useState("discover");
   const [myPitchesSubTab, setMyPitchesSubTab] = useState("active");
   const [activeCategory, setActiveCategory] = useState("For You");
+  const [selectedSector, setSelectedSector] = useState("");
   const [currentPitchIndex, setCurrentPitchIndex] = useState(0);
+  const [inboxBusyPitchId, setInboxBusyPitchId] = useState(null);
+  const [inboxSentPitchIds, setInboxSentPitchIds] = useState(() => new Set());
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingDraft, setEditingDraft] = useState(null);
@@ -57,7 +67,25 @@ export default function PitchPage() {
   const deepLinkIdRef = useRef(searchParams.get("id"));
   const viewedPitchIdsRef = useRef(new Set());
 
-  const currentPitch = pitches[currentPitchIndex] || pitches[0] || null;
+  const visiblePitches = useMemo(() => {
+    if (!selectedSector) return pitches;
+    const needle = selectedSector.toLowerCase();
+    return pitches.filter((p) => {
+      const sectors = Array.isArray(p?.targetSectors)
+        ? p.targetSectors
+        : Array.isArray(p?.industries)
+          ? p.industries
+          : [];
+      const creatorSector = String(p?.creator?.sector || "").toLowerCase();
+      return (
+        sectors.some((s) => String(s || "").toLowerCase() === needle) ||
+        creatorSector === needle
+      );
+    });
+  }, [pitches, selectedSector]);
+
+  const currentPitch =
+    visiblePitches[currentPitchIndex] || visiblePitches[0] || null;
 
   const recordViewOnce = useCallback((pitchId) => {
     if (!pitchId) return;
@@ -69,11 +97,14 @@ export default function PitchPage() {
     });
   }, []);
 
-  const loadFeed = useCallback(async (category = activeCategory) => {
+  const loadFeed = useCallback(async (category = activeCategory, sector = selectedSector) => {
     setLoadingFeed(true);
     try {
       const deepLinkId = deepLinkIdRef.current;
-      const { pitches: feed } = await getPitchFeed(30, { category });
+      const { pitches: feed } = await getPitchFeed(30, {
+        category,
+        sector: sector || undefined,
+      });
 
       if (deepLinkId) {
         const inFeed = feed.find((p) => String(p.id) === String(deepLinkId));
@@ -111,7 +142,7 @@ export default function PitchPage() {
     } finally {
       setLoadingFeed(false);
     }
-  }, [activeCategory, setSearchParams]);
+  }, [activeCategory, selectedSector, setSearchParams]);
 
   const loadMine = useCallback(async () => {
     setLoadingMine(true);
@@ -132,9 +163,9 @@ export default function PitchPage() {
 
   useEffect(() => {
     if (activeTab === "discover") {
-      loadFeed(activeCategory);
+      loadFeed(activeCategory, selectedSector);
     }
-  }, [activeTab, activeCategory, loadFeed]);
+  }, [activeTab, activeCategory, selectedSector, loadFeed]);
 
   useEffect(() => {
     if (activeTab === "my-pitches") {
@@ -149,13 +180,17 @@ export default function PitchPage() {
   }, [currentPitch?.id, activeTab, recordViewOnce]);
 
   const handlePrevPitch = () => {
-    if (pitches.length <= 1) return;
-    setCurrentPitchIndex((prev) => (prev > 0 ? prev - 1 : pitches.length - 1));
+    if (visiblePitches.length <= 1) return;
+    setCurrentPitchIndex((prev) =>
+      prev > 0 ? prev - 1 : visiblePitches.length - 1
+    );
   };
 
   const handleNextPitch = () => {
-    if (pitches.length <= 1) return;
-    setCurrentPitchIndex((prev) => (prev < pitches.length - 1 ? prev + 1 : 0));
+    if (visiblePitches.length <= 1) return;
+    setCurrentPitchIndex((prev) =>
+      prev < visiblePitches.length - 1 ? prev + 1 : 0
+    );
   };
 
   const handleToggleLike = async (pitchId) => {
@@ -232,6 +267,8 @@ export default function PitchPage() {
   };
 
   const handleHireMe = async (pitch) => {
+    if (!pitch?.id) return;
+    setInboxBusyPitchId(pitch.id);
     try {
       const result = await recordPitchCta(pitch.id);
       setPitches((prev) =>
@@ -241,8 +278,26 @@ export default function PitchPage() {
             : p
         )
       );
+
+      const inboxResult = await notifyCreatorInboxOnPitchClick(
+        pitch,
+        currentUser
+      );
+
+      if (inboxResult.sent || inboxResult.alreadyNotified) {
+        setInboxSentPitchIds((prev) => new Set(prev).add(String(pitch.id)));
+      }
+
       if (result?.alreadyRecorded || result?.counted === false) {
-        toast.info("You already sent interest on this pitch.");
+        toast.info(
+          inboxResult.conversationId
+            ? "Already shared — opening your Inbox thread lets you continue the conversation."
+            : "You already sent interest on this pitch."
+        );
+      } else if (inboxResult.sent) {
+        toast.success(
+          `${pitch.creator?.name || "Creator"} received your inquiry in their Inbox.`
+        );
       } else {
         toast.success(
           `${pitch.creator?.name || "Creator"} was notified of your interest.`
@@ -250,6 +305,28 @@ export default function PitchPage() {
       }
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not send inquiry"));
+    } finally {
+      setInboxBusyPitchId(null);
+    }
+  };
+
+  const handleContinueInInbox = async (pitch) => {
+    if (!pitch?.id) return;
+    setInboxBusyPitchId(pitch.id);
+    try {
+      const res = await openPitchDiscussionInInbox({
+        navigate,
+        pitch,
+        currentUser,
+        recordCta: true,
+      });
+      if (res?.sent || res?.alreadyNotified) {
+        setInboxSentPitchIds((prev) => new Set(prev).add(String(pitch.id)));
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not open Inbox discussion"));
+    } finally {
+      setInboxBusyPitchId(null);
     }
   };
 
@@ -394,26 +471,47 @@ export default function PitchPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 nfl-scroll -mx-1 px-1 scroll-smooth">
-                  {CATEGORIES.map((cat) => {
-                    const IconComponent = cat.icon;
-                    const isActive = activeCategory === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setActiveCategory(cat.id)}
-                        className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                          isActive
-                            ? "bg-[#1A3E32] text-white shadow-sm"
-                            : "bg-gray-100 hover:bg-gray-200 text-gray-700"
-                        }`}
-                      >
-                        <IconComponent className="w-3.5 h-3.5 shrink-0" />
-                        <span>{cat.label}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-0 nfl-scroll -mx-1 px-1 scroll-smooth">
+                    {CATEGORIES.map((cat) => {
+                      const IconComponent = cat.icon;
+                      const isActive = activeCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setActiveCategory(cat.id)}
+                          className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-[#1A3E32] text-white shadow-sm"
+                              : "bg-gray-100 hover:bg-gray-200 text-gray-700"
+                          }`}
+                        >
+                          <IconComponent className="w-3.5 h-3.5 shrink-0" />
+                          <span>{cat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="shrink-0">
+                    <select
+                      aria-label="Filter pitches by sector"
+                      value={selectedSector}
+                      onChange={(e) => {
+                        setSelectedSector(e.target.value);
+                        setCurrentPitchIndex(0);
+                      }}
+                      className="h-9 px-3 rounded-full border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#16730F]/20 focus:border-[#16730F] cursor-pointer"
+                    >
+                      <option value="">All Sectors</option>
+                      {COMPANY_SECTOR_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {loadingFeed ? (
@@ -424,8 +522,8 @@ export default function PitchPage() {
                   <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 sm:gap-6 lg:gap-8 mt-1 sm:mt-2 w-full">
                     <PitchVideoPlayer
                       pitch={currentPitch}
-                      hasPrev={pitches.length > 1}
-                      hasNext={pitches.length > 1}
+                      hasPrev={visiblePitches.length > 1}
+                      hasNext={visiblePitches.length > 1}
                       onPrev={handlePrevPitch}
                       onNext={handleNextPitch}
                     />
@@ -433,8 +531,12 @@ export default function PitchPage() {
                     <PitchDetailsCard
                       pitch={currentPitch}
                       onHireMe={handleHireMe}
+                      onContinueInInbox={handleContinueInInbox}
                       onToggleLike={handleToggleLike}
                       onShare={handleShare}
+                      isOwner={isPitchOwner(currentPitch, currentUser)}
+                      inboxBusy={inboxBusyPitchId === currentPitch.id}
+                      inboxSent={inboxSentPitchIds.has(String(currentPitch.id))}
                     />
                   </div>
                 ) : (

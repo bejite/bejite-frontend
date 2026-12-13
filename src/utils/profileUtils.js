@@ -1,6 +1,9 @@
+import { extractCompanyMeta } from "../constants/companyProfileOptions";
+
 /** Normalize GET /auth/me or profile payloads into the shape Profile renders. */
 export function normalizeProfileData(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const companyMeta = extractCompanyMeta(raw);
   return {
     ...raw,
     first_name: raw.first_name ?? raw.firstName ?? '',
@@ -23,6 +26,13 @@ export function normalizeProfileData(raw) {
     bio: raw.bio,
     summary: raw.summary ?? raw.bio,
     company_name: raw.company_name ?? raw.companyName,
+    sector: companyMeta.sector || null,
+    industry_sector: companyMeta.sector || null,
+    employee_count: companyMeta.employeeCount || null,
+    company_size: companyMeta.employeeCount || null,
+    company_age: companyMeta.companyAge || null,
+    age_of_company: companyMeta.companyAge || null,
+    company_type: companyMeta.companyType || null,
     nickname: raw.nickname,
     role: raw.role,
     hasVerifiedBadge: Boolean(

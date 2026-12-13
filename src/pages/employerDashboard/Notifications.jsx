@@ -11,6 +11,10 @@ import { trackPartnerEventClick } from '../../services/verifiedBadgeApi'
 import { getUser } from '../../utils/tokenManager'
 import { getRecruiterIdUploadPath } from '../../utils/recruiterProfilePaths'
 import { classifyNavigationTarget } from '../../utils/safeNavigate'
+import {
+  isPitchNotification,
+  resolvePitchNotificationInboxUrl,
+} from '../../utils/pitchInbox'
 import Loader from '../../components/ui/Loader'
 
 const NOTIFICATIONS_PAGE_SIZE = 20
@@ -193,7 +197,7 @@ const Notifications = () => {
     }
   }
 
-  const handleNotificationClick = (notification) => {
+  const handleNotificationClick = async (notification) => {
     // Mark as read in the background so navigation is not delayed on mobile
     if (!notification.is_read) {
       void markAsRead(notification.id)
@@ -309,17 +313,33 @@ const Notifications = () => {
       return
     }
 
-    // New message — open the conversation in chats
+    // New message or Pitch interaction — open the conversation in Inbox (/chats)
     if (notification.type === 'new_message') {
       const conversationId =
         parsedData?.conversationId ||
         (notification.entity_type === 'conversation' ? notification.entity_id : null)
       if (conversationId) {
-        navigate(`/chats?conversation=${encodeURIComponent(conversationId)}`)
+        const pitchSuffix = parsedData?.pitchId
+          ? `&pitchId=${encodeURIComponent(parsedData.pitchId)}`
+          : ''
+        navigate(`/chats?conversation=${encodeURIComponent(conversationId)}${pitchSuffix}`)
         return
       }
       navigate('/chats')
       return
+    }
+
+    const normalizedNotification =
+      parsedData !== notification.data
+        ? { ...notification, data: parsedData }
+        : notification
+
+    if (isPitchNotification(normalizedNotification)) {
+      const inboxUrl = await resolvePitchNotificationInboxUrl(normalizedNotification)
+      if (inboxUrl) {
+        navigate(inboxUrl)
+        return
+      }
     }
 
     // If we found an invitation ID, show the modal
@@ -494,6 +514,12 @@ const Notifications = () => {
         return '✅'
       case 'badge_rejected':
         return '❌'
+      case 'pitch_cta':
+      case 'pitch_interest':
+      case 'pitch_inquiry':
+      case 'pitch_liked':
+      case 'pitch_shared':
+        return '🎥'
       default:
         return '🔔'
     }

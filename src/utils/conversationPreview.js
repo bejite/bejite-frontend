@@ -4,7 +4,13 @@ export function formatConversationPreview(conversation) {
     conversation?.lastMessage?.trim() ||
     conversation?.last_message?.trim() ||
     '';
-  if (text) return text;
+  if (text) {
+    if (text.startsWith('[Pitch Inquiry')) {
+      const firstLine = text.split('\n')[0];
+      return firstLine.replace(/^\[Pitch Inquiry:\s*([^\]]+)\]\s*/, 'Pitch Inquiry ($1): ');
+    }
+    return text;
+  }
 
   if (conversation?.hasAttachment || conversation?.has_attachment) {
     return 'Attachment';

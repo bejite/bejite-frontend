@@ -37,12 +37,14 @@ import messagingService from "../services/messagingService";
 import {
   CHAT_CONVERSATION_UPDATED,
   NOTIFICATIONS_UNREAD_UPDATED,
+  notifyChatConversationUpdated,
 } from "../utils/headerBadgeEvents";
 import {
   getNewJobVacancyCount,
   getJobVacancyLastSeenAt,
   markJobVacanciesSeen,
 } from "../services/jobVacancyApi";
+import { isPitchNotification } from "../utils/pitchInbox";
 import useSyncProfilePhoto from "../hooks/useSyncProfilePhoto";
 import {
   formatDisplayPersonName,
@@ -516,7 +518,17 @@ const NewsFeedHeader = ({ user: propUser }) => {
     };
     const unsubscribe = onNotificationNew((payload) => {
       setNotificationCount((prev) => prev + 1);
-      if (payload?.type === "mention") {
+      if (isPitchNotification(payload) || payload?.type === "new_message") {
+        notifyChatConversationUpdated();
+        if (isPitchNotification(payload)) {
+          toast.info(
+            payload.message ||
+              payload.title ||
+              "Someone clicked your Pitch — continue the discussion in your Inbox.",
+            { autoClose: 4500 }
+          );
+        }
+      } else if (payload?.type === "mention") {
         toast.info(payload.message || payload.title || "You were mentioned on Bejite", {
           autoClose: 4500,
         });

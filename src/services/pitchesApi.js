@@ -15,11 +15,51 @@ function normalizePitchRecord(pitch) {
     pitch.videoUrl,
     { mode: "poster" }
   );
-  if (!poster) return pitch;
+  const industries = Array.isArray(pitch.industries)
+    ? pitch.industries
+    : Array.isArray(pitch.targetSectors)
+      ? pitch.targetSectors
+      : [];
+  const targetSectors = Array.isArray(pitch.targetSectors)
+    ? pitch.targetSectors
+    : industries;
+  const targetEmployeeCounts = Array.isArray(pitch.targetEmployeeCounts)
+    ? pitch.targetEmployeeCounts
+    : Array.isArray(pitch.target_employee_counts)
+      ? pitch.target_employee_counts
+      : [];
+  const targetCompanyAges = Array.isArray(pitch.targetCompanyAges)
+    ? pitch.targetCompanyAges
+    : Array.isArray(pitch.target_company_ages)
+      ? pitch.target_company_ages
+      : [];
+  const targetCompanyIds = Array.isArray(pitch.targetCompanyIds)
+    ? pitch.targetCompanyIds
+    : Array.isArray(pitch.target_company_ids)
+      ? pitch.target_company_ids
+      : [];
+  const targetCompanies = Array.isArray(pitch.targetCompanies)
+    ? pitch.targetCompanies
+    : Array.isArray(pitch.target_companies)
+      ? pitch.target_companies
+      : [];
+
   return {
     ...pitch,
-    videoPoster: poster,
-    videoThumbnailUrl: pitch.videoThumbnailUrl ? poster : pitch.videoThumbnailUrl,
+    industries,
+    targetSectors,
+    targetEmployeeCounts,
+    targetCompanyAges,
+    targetCompanyIds,
+    targetCompanies,
+    ...(poster
+      ? {
+          videoPoster: poster,
+          videoThumbnailUrl: pitch.videoThumbnailUrl
+            ? poster
+            : pitch.videoThumbnailUrl,
+        }
+      : {}),
   };
 }
 
@@ -55,6 +95,10 @@ export const getPitchFeed = async (limit = 20, options = {}) => {
   const params = { limit };
   if (options.category) params.category = options.category;
   if (options.cursor) params.cursor = options.cursor;
+  if (options.sector) params.sector = options.sector;
+  if (options.employeeCount) params.employee_count = options.employeeCount;
+  if (options.companyAge) params.company_age = options.companyAge;
+  if (options.companyId) params.company_id = options.companyId;
   const response = await axiosInstance.get(`${PITCHES_API_URL}/feed`, { params });
   return {
     pitches: Array.isArray(response.data?.pitches)

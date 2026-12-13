@@ -75,6 +75,9 @@ export default function CreatePitchModal({
   const [selectedAudiences, setSelectedAudiences] = useState([]);
   const [selectedIndustries, setSelectedIndustries] = useState([]);
   const [selectedRoles, setSelectedRoles] = useState([]);
+  const [selectedEmployeeCounts, setSelectedEmployeeCounts] = useState([]);
+  const [selectedCompanyAges, setSelectedCompanyAges] = useState([]);
+  const [selectedCompanies, setSelectedCompanies] = useState([]);
 
   // Step 5: CTA
   const [ctaType, setCtaType] = useState("");
@@ -118,10 +121,29 @@ export default function CreatePitchModal({
           Array.isArray(draftToEdit.audiences) ? draftToEdit.audiences : []
         );
         setSelectedIndustries(
-          Array.isArray(draftToEdit.industries) ? draftToEdit.industries : []
+          Array.isArray(draftToEdit.industries)
+            ? draftToEdit.industries
+            : Array.isArray(draftToEdit.targetSectors)
+              ? draftToEdit.targetSectors
+              : []
         );
         setSelectedRoles(
           Array.isArray(draftToEdit.targetRoles) ? draftToEdit.targetRoles : []
+        );
+        setSelectedEmployeeCounts(
+          Array.isArray(draftToEdit.targetEmployeeCounts)
+            ? draftToEdit.targetEmployeeCounts
+            : []
+        );
+        setSelectedCompanyAges(
+          Array.isArray(draftToEdit.targetCompanyAges)
+            ? draftToEdit.targetCompanyAges
+            : []
+        );
+        setSelectedCompanies(
+          Array.isArray(draftToEdit.targetCompanies)
+            ? draftToEdit.targetCompanies
+            : []
         );
         setCtaType(draftToEdit.cta || "");
         setCtaDescription(draftToEdit.ctaDescription || "");
@@ -165,6 +187,9 @@ export default function CreatePitchModal({
       setSelectedAudiences([]);
       setSelectedIndustries([]);
       setSelectedRoles([]);
+      setSelectedEmployeeCounts([]);
+      setSelectedCompanyAges([]);
+      setSelectedCompanies([]);
       setCtaType("");
       setCtaDescription("");
       setVideoDurationText("");
@@ -384,7 +409,12 @@ export default function CreatePitchModal({
     skills,
     audiences: selectedAudiences,
     industries: selectedIndustries,
+    targetSectors: selectedIndustries,
     targetRoles: selectedRoles,
+    targetEmployeeCounts: selectedEmployeeCounts,
+    targetCompanyAges: selectedCompanyAges,
+    targetCompanyIds: selectedCompanies.map((c) => c.id).filter(Boolean),
+    targetCompanies: selectedCompanies,
     cta: ctaType,
     ctaDescription,
     videoUrl: media?.url || null,
@@ -489,6 +519,29 @@ export default function CreatePitchModal({
     } else {
       setSelectedRoles([...selectedRoles, role]);
     }
+  };
+
+  const toggleEmployeeCount = (val) => {
+    setSelectedEmployeeCounts((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+  };
+
+  const toggleCompanyAge = (val) => {
+    setSelectedCompanyAges((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+  };
+
+  const toggleCompany = (company) => {
+    if (!company?.id) return;
+    setSelectedCompanies((prev) => {
+      const exists = prev.some((c) => String(c.id) === String(company.id));
+      if (exists) {
+        return prev.filter((c) => String(c.id) !== String(company.id));
+      }
+      return [...prev, company];
+    });
   };
 
   const handlePublish = async () => {
@@ -634,9 +687,16 @@ export default function CreatePitchModal({
                   selectedAudiences={selectedAudiences}
                   selectedIndustries={selectedIndustries}
                   selectedRoles={selectedRoles}
+                  selectedEmployeeCounts={selectedEmployeeCounts}
+                  selectedCompanyAges={selectedCompanyAges}
+                  selectedCompanies={selectedCompanies}
                   onToggleAudience={toggleAudience}
                   onToggleIndustry={toggleIndustry}
                   onToggleRole={toggleRole}
+                  onToggleEmployeeCount={toggleEmployeeCount}
+                  onToggleCompanyAge={toggleCompanyAge}
+                  onToggleCompany={toggleCompany}
+                  onSetSelectedCompanies={setSelectedCompanies}
                 />
               )}
 
@@ -660,6 +720,10 @@ export default function CreatePitchModal({
                   skills={skills}
                   ctaType={ctaType}
                   selectedAudiences={selectedAudiences}
+                  selectedIndustries={selectedIndustries}
+                  selectedEmployeeCounts={selectedEmployeeCounts}
+                  selectedCompanyAges={selectedCompanyAges}
+                  selectedCompanies={selectedCompanies}
                   videoDurationText={videoDurationText}
                   onEditStep={setStep}
                 />

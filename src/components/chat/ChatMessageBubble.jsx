@@ -4,12 +4,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { FaPen, FaReply, FaTrash } from "react-icons/fa";
+import { FaPen, FaReply, FaTrash, FaVideo } from "react-icons/fa";
+import { Link } from "react-router-dom";
 import MessageAttachment from "./MessageAttachment";
 import ChatQuotePreview from "./ChatQuotePreview";
 import DisplayNameWithBadge from "../DisplayNameWithBadge";
 import { getQuotedMessage } from "../../utils/chatQuote";
 import { ensureCloudinaryHttps } from "../../utils/profilePhotoUrl";
+import { parsePitchReferenceFromMessage } from "../../utils/pitchInbox";
 
 function isAttachmentOnlyCaption(content, imageUrl) {
   if (!imageUrl || !content) return Boolean(imageUrl);
@@ -264,6 +266,27 @@ export default function ChatMessageBubble({
                   {isExpanded ? "See less" : "See more"}
                 </button>
               )}
+              {(() => {
+                if (isDeleted) return null;
+                const pitchRef = parsePitchReferenceFromMessage(message.content);
+                if (!pitchRef?.pitchId) return null;
+                return (
+                  <div className="mt-2 pt-2 border-t border-current/15 flex items-center justify-between gap-2">
+                    <Link
+                      to={`/pitch?id=${encodeURIComponent(String(pitchRef.pitchId))}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                        isOwnMessage
+                          ? "bg-white/20 text-white hover:bg-white/30"
+                          : "bg-emerald-50 text-[#16730F] border border-emerald-200 hover:bg-emerald-100"
+                      }`}
+                    >
+                      <FaVideo className="w-3 h-3" />
+                      <span>View Pitch</span>
+                    </Link>
+                  </div>
+                );
+              })()}
             </div>
           )}
           {isDeleted && !message.content && (

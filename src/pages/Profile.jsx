@@ -58,6 +58,11 @@ import DisplayNameWithBadge from "../components/DisplayNameWithBadge";
 import MutualConnectionsModal from "../components/MutualConnectionsModal";
 import ProfileVerifiedBadgeCard from "../components/profile/ProfileVerifiedBadgeCard";
 import CvCompletionCard from "../components/cv/CvCompletionCard";
+import {
+  extractCompanyMeta,
+  formatCompanyAgeLabel,
+  formatEmployeeCountLabel,
+} from "../constants/companyProfileOptions";
 import { calculateCvCompletion } from "../utils/cvCompletion";
 import { userHasVerifiedBadge } from "../utils/verifiedBadge";
 
@@ -757,17 +762,46 @@ const Profile = () => {
                   )}
                 </div>
 
-                {/* Company Name Badge */}
-                {isRecruiterProfile && profileData.company_name && (
-                  <div className="flex items-center justify-center sm:justify-start">
-                    <span className="inline-flex items-center gap-2 max-w-full px-3.5 py-1 rounded-xl bg-emerald-50 text-[#16730F] text-xs sm:text-sm font-bold border border-emerald-200">
-                      <FaBuilding className="text-[#16730F] shrink-0 text-xs" />
-                      <span className="break-words">
-                        {formatDisplayText(profileData.company_name)}
-                      </span>
-                    </span>
-                  </div>
-                )}
+                {/* Company Name Badge & Sector / Scale Tags */}
+                {isRecruiterProfile &&
+                  (() => {
+                    const companyMeta = extractCompanyMeta(profileData);
+                    if (
+                      !profileData.company_name &&
+                      !companyMeta.sector &&
+                      !companyMeta.employeeCount &&
+                      !companyMeta.companyAge
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                        {profileData.company_name && (
+                          <span className="inline-flex items-center gap-2 max-w-full px-3.5 py-1 rounded-xl bg-emerald-50 text-[#16730F] text-xs sm:text-sm font-bold border border-emerald-200">
+                            <FaBuilding className="text-[#16730F] shrink-0 text-xs" />
+                            <span className="break-words">
+                              {formatDisplayText(profileData.company_name)}
+                            </span>
+                          </span>
+                        )}
+                        {companyMeta.sector && (
+                          <span className="inline-flex items-center px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
+                            {companyMeta.sector}
+                          </span>
+                        )}
+                        {companyMeta.employeeCount && (
+                          <span className="inline-flex items-center px-3 py-1 rounded-xl bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200">
+                            {formatEmployeeCountLabel(companyMeta.employeeCount)}
+                          </span>
+                        )}
+                        {companyMeta.companyAge && (
+                          <span className="inline-flex items-center px-3 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200">
+                            {formatCompanyAgeLabel(companyMeta.companyAge)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 {/* Job Title / Professional Headline */}
                 {(profileData.job_title || profileData.title) && (
@@ -1012,6 +1046,71 @@ const Profile = () => {
                     </div>
                   </div>
                 )}
+
+              {/* Company Overview Grid (Recruiters) */}
+              {(activeTab === "all" || activeTab === "about") &&
+                isRecruiterProfile &&
+                (() => {
+                  const companyMeta = extractCompanyMeta(profileData);
+                  if (
+                    !companyMeta.sector &&
+                    !companyMeta.employeeCount &&
+                    !companyMeta.companyAge &&
+                    !companyMeta.companyType
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-7 transition-all">
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#16730F] flex items-center justify-center shrink-0 border border-emerald-100 shadow-2xs">
+                            <FaBuilding className="w-4 h-4" />
+                          </div>
+                          <span>Company Overview</span>
+                        </h2>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        {companyMeta.sector && (
+                          <ProfileDetailRow
+                            icon={FaLayerGroup}
+                            label="Industry Sector"
+                            value={companyMeta.sector}
+                            preserveCase
+                          />
+                        )}
+                        {companyMeta.employeeCount && (
+                          <ProfileDetailRow
+                            icon={FaUserFriends}
+                            label="Number of Employees"
+                            value={formatEmployeeCountLabel(
+                              companyMeta.employeeCount,
+                            )}
+                            preserveCase
+                          />
+                        )}
+                        {companyMeta.companyAge && (
+                          <ProfileDetailRow
+                            icon={FaBriefcase}
+                            label="Age of Company"
+                            value={formatCompanyAgeLabel(
+                              companyMeta.companyAge,
+                            )}
+                            preserveCase
+                          />
+                        )}
+                        {companyMeta.companyType && (
+                          <ProfileDetailRow
+                            icon={FaBuilding}
+                            label="Organization Type"
+                            value={companyMeta.companyType}
+                            preserveCase
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
               {/* Online Presence Grid (Recruiters) */}
               {(activeTab === "all" ||

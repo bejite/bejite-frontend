@@ -55,6 +55,15 @@ export default function PitchSuccessView({
           <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase mt-0.5 tracking-wider">
             CTA: {publishedPitchData?.cta?.toUpperCase() || ctaType.toUpperCase()}
           </p>
+          {Array.isArray(publishedPitchData?.targetCompanies) &&
+            publishedPitchData.targetCompanies.length > 0 && (
+              <p className="text-[10px] text-[#16730F] font-semibold mt-0.5 truncate">
+                Targeted to {publishedPitchData.targetCompanies.length}{" "}
+                {publishedPitchData.targetCompanies.length === 1
+                  ? "company"
+                  : "companies"}
+              </p>
+            )}
         </div>
       </div>
 

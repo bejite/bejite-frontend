@@ -9,6 +9,10 @@ export default function Step6Review({
   skills,
   ctaType,
   selectedAudiences,
+  selectedIndustries = [],
+  selectedEmployeeCounts = [],
+  selectedCompanyAges = [],
+  selectedCompanies = [],
   videoDurationText,
   onEditStep,
 }) {
@@ -176,6 +180,45 @@ export default function Step6Review({
                   ? selectedAudiences.join(", ")
                   : "Broad Network"}
               </p>
+              {(selectedIndustries.length > 0 ||
+                selectedEmployeeCounts.length > 0 ||
+                selectedCompanyAges.length > 0 ||
+                selectedCompanies.length > 0) && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {selectedIndustries.map((sector) => (
+                    <span
+                      key={`sec-${sector}`}
+                      className="px-2 py-0.5 rounded-full bg-emerald-50 text-[#16730F] border border-emerald-200 text-[10px] font-semibold"
+                    >
+                      {sector}
+                    </span>
+                  ))}
+                  {selectedEmployeeCounts.map((sz) => (
+                    <span
+                      key={`sz-${sz}`}
+                      className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium"
+                    >
+                      {sz} employees
+                    </span>
+                  ))}
+                  {selectedCompanyAges.map((age) => (
+                    <span
+                      key={`age-${age}`}
+                      className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-medium"
+                    >
+                      {age} yrs
+                    </span>
+                  ))}
+                  {selectedCompanies.map((c) => (
+                    <span
+                      key={`co-${c.id}`}
+                      className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold"
+                    >
+                      @ {c.name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 4. Call to Action */}

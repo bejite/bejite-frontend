@@ -1,11 +1,22 @@
 import React, { useRef } from "react";
-import { Clock, CheckCircle, Heart, Share2 } from "lucide-react";
+import {
+  Building2,
+  Clock,
+  CheckCircle,
+  Heart,
+  MessageSquare,
+  Share2,
+} from "lucide-react";
 
 export default function PitchDetailsCard({
   pitch,
   onHireMe,
+  onContinueInInbox,
   onToggleLike,
   onShare,
+  isOwner = false,
+  inboxBusy = false,
+  inboxSent = false,
   mobileSize = "balanced",
   scrollContainerRef,
   onScrollIntent,
@@ -152,7 +163,7 @@ export default function PitchDetailsCard({
             </p>
 
             {/* Core Skills */}
-            <div className={isDesktop ? "mb-4 sm:mb-6" : "mb-3 sm:mb-4"}>
+            <div className={isDesktop ? "mb-4 sm:mb-5" : "mb-3 sm:mb-3.5"}>
               <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
                 Core Skills
               </span>
@@ -169,6 +180,52 @@ export default function PitchDetailsCard({
                   ))}
               </div>
             </div>
+
+            {/* Targeted Sectors & Companies */}
+            {((Array.isArray(pitch.targetSectors) &&
+              pitch.targetSectors.length > 0) ||
+              (Array.isArray(pitch.industries) &&
+                pitch.industries.length > 0) ||
+              (Array.isArray(pitch.targetCompanies) &&
+                pitch.targetCompanies.length > 0) ||
+              (Array.isArray(pitch.targetCompanyIds) &&
+                pitch.targetCompanyIds.length > 0)) && (
+              <div className={isDesktop ? "mb-4 sm:mb-5" : "mb-3"}>
+                <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+                  Targeted Audience
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(pitch.targetSectors?.length
+                    ? pitch.targetSectors
+                    : pitch.industries || []
+                  )
+                    .slice(0, 4)
+                    .map((sec) => (
+                      <span
+                        key={sec}
+                        className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"
+                      >
+                        {sec}
+                      </span>
+                    ))}
+                  {((pitch.targetCompanies?.length || 0) > 0 ||
+                    (pitch.targetCompanyIds?.length || 0) > 0) && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-50 text-[#16730F] border border-emerald-200">
+                      <Building2 className="w-3 h-3" />
+                      <span>
+                        Targeted to{" "}
+                        {pitch.targetCompanies?.length ||
+                          pitch.targetCompanyIds?.length}{" "}
+                        {(pitch.targetCompanies?.length ||
+                          pitch.targetCompanyIds?.length) === 1
+                          ? "company"
+                          : "companies"}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -176,16 +233,40 @@ export default function PitchDetailsCard({
       {/* Bottom Action & Engagement */}
       {!isCollapsed && (
         <div className="shrink-0 pt-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onHireMe(pitch);
-            }}
-            className="w-full bg-[#16730F] hover:bg-[#125e0c] text-white font-bold py-2.5 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all shadow-sm active:scale-[0.98] cursor-pointer mb-2.5"
-          >
-            {pitch.cta || "Hire Me"}
-          </button>
+          {!isOwner && (
+            <button
+              type="button"
+              disabled={inboxBusy}
+              onClick={(e) => {
+                e.stopPropagation();
+                onHireMe?.(pitch);
+              }}
+              className="w-full bg-[#16730F] hover:bg-[#125e0c] disabled:opacity-60 text-white font-bold py-2.5 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all shadow-sm active:scale-[0.98] cursor-pointer mb-2"
+            >
+              {inboxSent
+                ? "Notified Creator Inbox ✓"
+                : pitch.cta || "Hire Me"}
+            </button>
+          )}
+
+          {onContinueInInbox && (
+            <button
+              type="button"
+              disabled={inboxBusy}
+              onClick={(e) => {
+                e.stopPropagation();
+                onContinueInInbox(pitch);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 border border-[#16730F]/30 bg-emerald-50/70 hover:bg-emerald-50 disabled:opacity-60 text-[#16730F] font-semibold py-2 rounded-xl text-xs sm:text-[13px] transition-all cursor-pointer mb-2.5"
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {isOwner
+                  ? "View Pitch Discussions in Inbox"
+                  : "Continue Discussion in Inbox"}
+              </span>
+            </button>
+          )}
 
           <div className="flex items-center justify-between border-t border-gray-100 pt-2 sm:pt-2.5 text-xs font-semibold text-gray-600">
             <button

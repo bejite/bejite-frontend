@@ -1,5 +1,42 @@
 # Git Work Log
 
+## 2026-12-13 23:36 (WAT) — Add corporate company layers, targeted pitches by sector/company, and Pitch-to-Inbox discussions
+
+- **Repo**: `bejite-frontend` (branch: `dev.emma`)
+- **Summary**: Extended corporate and individual recruiter onboarding and profiles with organization Sector, Number of Employees, Company Age (`0-4`, `5-10`, etc.), and Organization Type; upgraded Pitch creation and discovery to filter and direct Pitches to matching sectors and specific registered companies; and connected Pitch CTA interactions and notifications directly to the creator's `/chats` Inbox with Pitch discussion banners and deep-linked message bubbles.
+- **Changed**: `src/constants/companyProfileOptions.js`, `src/pages/corporate/CompanyDetails.jsx`, `src/pages/individual/ProfileSetup.jsx`, `src/services/recruitersApi.js`, `src/utils/profileUtils.js`, `src/components/profile/ProfileIdentitySidebar.jsx`, `src/pages/Profile.jsx`, `src/services/pitchesApi.js`, `src/components/pitch/modal/pitchModalConstants.js`, `src/components/pitch/modal/steps/{Step4Audience,Step6Review}.jsx`, `src/components/pitch/{CreatePitchModal,PitchDetailsCard,PitchPreviewModal,MyPitchesView}.jsx`, `src/components/pitch/modal/PitchSuccessView.jsx`, `src/pages/pitch/PitchPage.jsx`, `src/utils/{pitchInbox,conversationPreview}.js`, `src/pages/employerDashboard/{Chat,Notifications}.jsx`, `src/components/recruterchats/chats-middle.jsx`, `src/components/chat/ChatMessageBubble.jsx`, `src/components/notifications/NotificationDropdown.jsx`, `src/components/NewsFeedHeader.jsx`, `e2e/corporate-pitch-inbox.spec.js`, `playwright.config.js`.
+- **Conventional type** (for next commit): `feat` + scope `pitch`
+
+### Proposed Commit Message
+
+```
+feat(pitch): add corporate sector targeting and inbox pitch discussions
+
+Previously, clicking a Pitch CTA button did not start a conversation in
+the creator's Inbox, making it harder to follow up on Pitch interest. At
+the same time, corporate employers did not share their industry sector,
+team size, or company age during signup, so Pitch creators could not
+target specific sectors or organizations.
+
+- Added Industry Sector, Number of Employees, Age of Company (0-4, 5-10,
+  11-20, 21-50, 50+ years), and Organization Type to corporate company
+  setup, individual recruiter setup, recruiter discovery, and recruiter
+  profile pages.
+- Upgraded Pitch audience targeting and discovery so creators can pick
+  sectors, company sizes, and company ages, select specific matching
+  companies to direct their Pitch to, and filter Pitch Hub by sector.
+- Connected Pitch CTA clicks and Inbox actions to automatically notify
+  the creator's Inbox with a Pitch inquiry message, added a "Continue
+  Discussion in Inbox" action, pinned a Pitch Discussion context banner
+  with clickable View Pitch links inside `/chats`, and deep-linked
+  pitch notifications straight into the inbox conversation.
+- Added Playwright end-to-end tests covering corporate profile layers,
+  targeted Pitch creation, and Pitch-to-Inbox notifications and chat
+  continuation.
+```
+
+---
+
 ## 2026-12-07 10:03 (WAT) — Make Skills Category strictly select-only and strip invalid typed categories
 
 - **Repo**: `bejite-frontend` (branch: `dev.emma`)

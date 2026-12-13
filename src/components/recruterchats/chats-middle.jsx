@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { FaArrowLeft, /* FaPhone, FaVideo, */ FaBars } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import { FaArrowLeft, /* FaPhone, FaVideo, */ FaBars, FaVideo, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import messagingService from '../../services/messagingService';
 import { API_URL } from '../../config';
@@ -16,6 +17,7 @@ import {
 import { formatDisplayPersonName } from '../../utils/personDisplayName';
 import { toQuotePreview } from '../../utils/chatQuote';
 import { notifyChatConversationUpdated } from '../../utils/headerBadgeEvents';
+import { parsePitchReferenceFromMessage } from '../../utils/pitchInbox';
 import DeleteModal from '../modal/DeleteModal';
 
 function messagesFingerprint(msgs) {
@@ -35,7 +37,13 @@ function escapeMessageId(messageId) {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-function ChatsMiddle({ selectedChat, onShowChatList, onShowChatInfo }) {
+function ChatsMiddle({
+  selectedChat,
+  pitchContext,
+  onDismissPitchContext,
+  onShowChatList,
+  onShowChatInfo,
+}) {
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -337,10 +345,52 @@ function ChatsMiddle({ selectedChat, onShowChatList, onShowChatInfo }) {
   const selectedProfileImageRaw = selectedChat?.other_user?.profilePictureUrl || selectedChat?.other_user?.profilePhoto || '';
   const selectedProfileImage = getProfileImageUrl(selectedProfileImageRaw);
 
+  const activePitchBanner = useMemo(() => {
+    if (pitchContext?.id) {
+      return {
+        pitchId: pitchContext.id,
+        headline: pitchContext.headline || 'Pitch Discussion',
+        cta: pitchContext.cta || null,
+        sectors: Array.isArray(pitchContext.targetSectors) && pitchContext.targetSectors.length
+          ? pitchContext.targetSectors
+          : Array.isArray(pitchContext.industries)
+            ? pitchContext.industries
+            : [],
+      };
+    }
+
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const parsed = parsePitchReferenceFromMessage(messages[i]?.content);
+      if (parsed?.pitchId || parsed?.isPitchInquiry) {
+        return {
+          pitchId: parsed.pitchId,
+          headline: parsed.headline || 'Pitch Discussion',
+          cta: parsed.cta,
+          sectors: [],
+        };
+      }
+    }
+    return null;
+  }, [pitchContext, messages]);
+
   if (!selectedChat) {
     return (
-      <main className="w-full h-full min-h-0 flex flex-col overflow-hidden bg-gray-100 items-center justify-center">
-        <p className="text-[#16730F] text-sm md:text-base">Select a conversation to start chatting</p>
+      <main className="w-full h-full min-h-0 flex flex-col overflow-hidden bg-gray-100 items-center justify-center p-4 text-center">
+        {pitchContext?.id ? (
+          <div className="max-w-sm rounded-2xl bg-white border border-emerald-200 p-4 shadow-xs space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#16730F]">
+              Pitch Inbox Discussions
+            </p>
+            <p className="text-sm font-bold text-[#1A3E32]">
+              {pitchContext.headline || 'Your Pitch'}
+            </p>
+            <p className="text-xs text-gray-500">
+              Select a conversation on the left to continue discussing this Pitch with interested professionals or recruiters.
+            </p>
+          </div>
+        ) : (
+          <p className="text-[#16730F] text-sm md:text-base">Select a conversation to start chatting</p>
+        )}
       </main>
     );
   }
@@ -396,6 +446,52 @@ function ChatsMiddle({ selectedChat, onShowChatList, onShowChatInfo }) {
           </button>
         </div>
       </div>
+
+      {/* Pitch Discussion Context Banner */}
+      {activePitchBanner && (
+        <div className="shrink-0 bg-emerald-50/90 border-b border-emerald-200/80 px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-[#16730F] text-white flex items-center justify-center shrink-0">
+              <FaVideo className="w-3 h-3" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#16730F]">
+                  Pitch Discussion
+                </span>
+                {activePitchBanner.cta && (
+                  <span className="px-1.5 py-0.5 rounded bg-white text-[#16730F] border border-emerald-200 text-[9px] font-bold">
+                    {activePitchBanner.cta}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs font-semibold text-[#1A3E32] truncate">
+                {activePitchBanner.headline}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activePitchBanner.pitchId && (
+              <Link
+                to={`/pitch?id=${encodeURIComponent(String(activePitchBanner.pitchId))}`}
+                className="px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-[#16730F] hover:bg-emerald-100 text-[11px] font-bold transition"
+              >
+                View Pitch
+              </Link>
+            )}
+            {pitchContext && onDismissPitchContext && (
+              <button
+                type="button"
+                onClick={onDismissPitchContext}
+                className="p-1 text-emerald-700/70 hover:text-emerald-900 cursor-pointer"
+                aria-label="Hide pitch banner"
+              >
+                <FaTimes className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
   {/* Messages Area */}
   <div

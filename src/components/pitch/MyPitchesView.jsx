@@ -1,6 +1,16 @@
 import React from "react";
-import { Play, Eye, Heart, Pencil, Trash2, ZapIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import {
+  Play,
+  Eye,
+  Heart,
+  MessageSquare,
+  Pencil,
+  Trash2,
+  ZapIcon,
+} from "lucide-react";
 import { resolvePitchPosterUrl } from "../../utils/pitchThumbnail";
+import { buildChatsUrlForPitch } from "../../utils/pitchInbox";
 
 export default function MyPitchesView({
   myPitchesSubTab,
@@ -97,6 +107,7 @@ export default function MyPitchesView({
 
 /* ───────── Active Pitch Row Card ───────── */
 function ActivePitchCard({ item, onView, onEdit, onDelete }) {
+  const navigate = useNavigate();
   return (
     <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-200/90 p-3 sm:p-4 md:p-5 flex flex-col gap-3 sm:gap-4 shadow-xs">
       <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
@@ -174,7 +185,20 @@ function ActivePitchCard({ item, onView, onEdit, onDelete }) {
           <span>LIVE{item.expiresIn ? ` | ${item.expiresIn}` : ""}</span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              navigate(buildChatsUrlForPitch({ pitchId: item.id }), {
+                state: { pitchContext: item },
+              })
+            }
+            className="px-2.5 sm:px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-[#16730F] hover:bg-emerald-100 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+            title="Open Pitch discussions in Inbox"
+          >
+            <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <span>Inbox</span>
+          </button>
           <button
             type="button"
             onClick={onEdit}
