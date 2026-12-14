@@ -12,13 +12,14 @@ export default function CandidateListTable({
   currentPage = 1,
   totalPages = 1,
   onPageChange,
+  disabled = false,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const selectAllRef = useRef(null);
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [selectionResetKey]);
+  }, [selectionResetKey, disabled]);
 
   useEffect(() => {
     const visible = new Set(candidates.map((c) => c.id));
@@ -39,6 +40,7 @@ export default function CandidateListTable({
   }, [someSelected]);
 
   const toggleSelectAll = () => {
+    if (disabled) return;
     if (allSelected) {
       setSelectedIds([]);
     } else {
@@ -47,6 +49,7 @@ export default function CandidateListTable({
   };
 
   const toggleSelect = (id) => {
+    if (disabled) return;
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
@@ -129,10 +132,11 @@ export default function CandidateListTable({
                 <input
                   ref={selectAllRef}
                   type="checkbox"
+                  disabled={disabled || candidates.length === 0}
                   checked={allSelected}
                   onChange={toggleSelectAll}
                   aria-label="Select all candidates"
-                  className="rounded text-[#16730F] focus:ring-[#16730F] h-4 w-4 accent-[#16730F] cursor-pointer"
+                  className="rounded text-[#16730F] focus:ring-[#16730F] h-4 w-4 accent-[#16730F] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 />
               </th>
               <th className="py-3.5 px-4">Candidate</th>
@@ -162,10 +166,11 @@ export default function CandidateListTable({
                   <td className="py-4 px-4 text-center">
                     <input
                       type="checkbox"
+                      disabled={disabled}
                       checked={selectedIds.includes(candidate.id)}
                       onChange={() => toggleSelect(candidate.id)}
                       aria-label={`Select ${candidate.name}`}
-                      className="rounded text-[#16730F] focus:ring-[#16730F] h-4 w-4 accent-[#16730F] cursor-pointer"
+                      className="rounded text-[#16730F] focus:ring-[#16730F] h-4 w-4 accent-[#16730F] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     />
                   </td>
 
@@ -214,15 +219,19 @@ export default function CandidateListTable({
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => onFeedback && onFeedback(candidate)}
-                        className="bg-[#B45309] hover:bg-[#92400E] text-white text-xs px-3.5 py-1.5 rounded-full font-bold transition-all shadow-xs active:scale-95"
+                        disabled={disabled}
+                        title={disabled ? "Recruitment is closed" : "Send feedback"}
+                        onClick={() => !disabled && onFeedback && onFeedback(candidate)}
+                        className="bg-[#B45309] hover:bg-[#92400E] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#B45309] disabled:active:scale-100 text-white text-xs px-3.5 py-1.5 rounded-full font-bold transition-all shadow-xs active:scale-95"
                       >
                         Feedback
                       </button>
                       <button
                         type="button"
-                        onClick={() => onMoveStage && onMoveStage(candidate)}
-                        className="bg-white border border-gray-400 hover:bg-gray-100 text-gray-800 text-xs px-3.5 py-1.5 rounded-full font-bold transition-all shadow-xs active:scale-95"
+                        disabled={disabled}
+                        title={disabled ? "Recruitment is closed" : "Move stage"}
+                        onClick={() => !disabled && onMoveStage && onMoveStage(candidate)}
+                        className="bg-white border border-gray-400 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:active:scale-100 text-gray-800 text-xs px-3.5 py-1.5 rounded-full font-bold transition-all shadow-xs active:scale-95"
                       >
                         Move
                       </button>

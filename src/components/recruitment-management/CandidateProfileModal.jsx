@@ -55,6 +55,7 @@ export default function CandidateProfileModal({
   onSendFeedback,
   initialTab = "overview",
   onProfileUpdated,
+  readOnly = false,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [showLogFeedback, setShowLogFeedback] = useState(false);
@@ -328,22 +329,28 @@ export default function CandidateProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5">
                 <Button
                   variant="secondary"
+                  disabled={readOnly}
+                  title={readOnly ? "Recruitment is closed" : undefined}
                   className="w-full text-xs sm:text-sm py-2"
-                  onClick={() => onMoveToNextStage && onMoveToNextStage(candidate)}
+                  onClick={() => !readOnly && onMoveToNextStage && onMoveToNextStage(candidate)}
                 >
                   Move to Next Stage
                 </Button>
                 <Button
                   variant="lightGreen"
+                  disabled={readOnly}
+                  title={readOnly ? "Recruitment is closed" : undefined}
                   className="w-full text-xs sm:text-sm py-2"
-                  onClick={() => onChangeOutcome && onChangeOutcome(candidate)}
+                  onClick={() => !readOnly && onChangeOutcome && onChangeOutcome(candidate)}
                 >
                   Change Outcome
                 </Button>
                 <Button
                   variant="amber"
+                  disabled={readOnly}
+                  title={readOnly ? "Recruitment is closed" : undefined}
                   className="w-full text-xs sm:text-sm py-2"
-                  onClick={() => onSendFeedback && onSendFeedback(candidate)}
+                  onClick={() => !readOnly && onSendFeedback && onSendFeedback(candidate)}
                 >
                   Send Feedback
                 </Button>
@@ -540,7 +547,7 @@ export default function CandidateProfileModal({
                       size="sm"
                       icon={FaSave}
                       onClick={handleSaveNotes}
-                      disabled={savingNotes}
+                      disabled={readOnly || savingNotes}
                       className="self-start sm:self-auto shrink-0"
                     >
                       {savingNotes ? "Saving…" : "Save Notes"}
@@ -550,6 +557,7 @@ export default function CandidateProfileModal({
                   <FormField
                     type="textarea"
                     rows={5}
+                    disabled={readOnly}
                     value={recruiterNotes}
                     onChange={(e) => setRecruiterNotes(e.target.value)}
                     placeholder="Type recruiter observations, salary expectations, notice period details, or key interview highlights..."
@@ -657,7 +665,8 @@ export default function CandidateProfileModal({
                         size="sm"
                         variant="outline"
                         icon={FaCommentDots}
-                        onClick={() => setShowLogFeedback((prev) => !prev)}
+                        disabled={readOnly}
+                        onClick={() => !readOnly && setShowLogFeedback((prev) => !prev)}
                         className="self-start sm:self-auto shrink-0"
                       >
                         Log Interviewer Feedback

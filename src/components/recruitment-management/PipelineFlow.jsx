@@ -7,13 +7,18 @@ export default function PipelineFlow({
   onDeleteStage,
   onReorderStages,
   readOnly = false,
+  disabled = false,
 }) {
   const stageItems = stages || [];
   const [dragIndex, setDragIndex] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
   const dragIndexRef = useRef(null);
-  const canReorder = !readOnly && typeof onReorderStages === "function";
-  const canDelete = !readOnly && typeof onDeleteStage === "function";
+  const isLocked = readOnly || disabled;
+  const canReorder = !isLocked && typeof onReorderStages === "function";
+  const canDelete =
+    typeof onDeleteStage === "function" && (!readOnly || disabled);
+  const canShowAdd =
+    typeof onAddStage === "function" && (!readOnly || disabled);
 
   const commitReorder = (fromIndex, toIndex) => {
     if (
@@ -81,11 +86,15 @@ export default function PipelineFlow({
         <div className="text-xs font-extrabold tracking-wider text-gray-700 uppercase">
           Pipeline Progression Flow
         </div>
-        {canReorder && (
+        {disabled ? (
+          <p className="text-[11px] text-gray-400 font-medium">
+            Pipeline locked — recruitment is closed
+          </p>
+        ) : canReorder ? (
           <p className="text-[11px] text-gray-500 font-medium">
             Drag cards to restructure the flow
           </p>
-        )}
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -124,14 +133,20 @@ export default function PipelineFlow({
                 {canDelete && (
                   <button
                     type="button"
-                    title={`Delete ${stageName}`}
+                    disabled={isLocked}
+                    title={
+                      isLocked
+                        ? "Recruitment is closed"
+                        : `Delete ${stageName}`
+                    }
                     aria-label={`Delete ${stageName}`}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (isLocked) return;
                       onDeleteStage(stg);
                     }}
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="w-7 h-7 rounded-full bg-red-50 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                    className="w-7 h-7 rounded-full bg-red-50 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-red-50 disabled:hover:text-[#FF3B30] flex items-center justify-center transition-colors shrink-0"
                   >
                     <FaTrash className="w-2.5 h-2.5" />
                   </button>
@@ -154,16 +169,21 @@ export default function PipelineFlow({
           );
         })}
 
-        {typeof onAddStage === "function" && (
+        {canShowAdd && (
           <button
             type="button"
-            onClick={onAddStage}
-            className="bg-[#F8FAF9] border-2 border-dashed border-[#8EB398] hover:border-[#16730F] hover:bg-[#EEF5F0] rounded-2xl p-4 flex flex-col items-center justify-center min-h-[105px] sm:min-h-[110px] transition-all group active:scale-98"
+            disabled={isLocked}
+            title={isLocked ? "Recruitment is closed" : "Add Stage"}
+            onClick={() => {
+              if (isLocked) return;
+              onAddStage();
+            }}
+            className="bg-[#F8FAF9] border-2 border-dashed border-[#8EB398] hover:border-[#16730F] hover:bg-[#EEF5F0] disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:border-[#8EB398] disabled:hover:bg-[#F8FAF9] disabled:active:scale-100 rounded-2xl p-4 flex flex-col items-center justify-center min-h-[105px] sm:min-h-[110px] transition-all group active:scale-98"
           >
-            <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#16730F] group-hover:bg-[#16730F] group-hover:text-white flex items-center justify-center text-sm font-bold transition-colors mb-1">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#16730F] group-hover:bg-[#16730F] group-hover:text-white group-disabled:bg-emerald-100 group-disabled:text-[#16730F] flex items-center justify-center text-sm font-bold transition-colors mb-1">
               <FaPlus />
             </div>
-            <span className="text-xs sm:text-sm font-bold text-[#1A3E32] group-hover:text-[#16730F]">
+            <span className="text-xs sm:text-sm font-bold text-[#1A3E32] group-hover:text-[#16730F] group-disabled:text-[#1A3E32]">
               Add Stage
             </span>
           </button>

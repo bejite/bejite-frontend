@@ -8,14 +8,17 @@ export default function InterviewStagesList({
   onDeleteStage,
   onReorderStages,
   readOnly = false,
+  disabled = false,
 }) {
   const stageItems = stages || [];
   const [dragIndex, setDragIndex] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
   const dragIndexRef = useRef(null);
+  const isLocked = readOnly || disabled;
 
   const commitReorder = (fromIndex, toIndex) => {
     if (
+      isLocked ||
       fromIndex == null ||
       toIndex == null ||
       fromIndex === toIndex ||
@@ -33,17 +36,17 @@ export default function InterviewStagesList({
   };
 
   const handleMoveUp = (index) => {
-    if (index === 0) return;
+    if (isLocked || index === 0) return;
     commitReorder(index, index - 1);
   };
 
   const handleMoveDown = (index) => {
-    if (index === stageItems.length - 1) return;
+    if (isLocked || index === stageItems.length - 1) return;
     commitReorder(index, index + 1);
   };
 
   const handleDragStart = (index, event) => {
-    if (readOnly) return;
+    if (isLocked) return;
     dragIndexRef.current = index;
     setDragIndex(index);
     event.dataTransfer.effectAllowed = "move";
@@ -64,7 +67,7 @@ export default function InterviewStagesList({
   };
 
   const handleDragOver = (index, event) => {
-    if (readOnly || dragIndexRef.current == null) return;
+    if (isLocked || dragIndexRef.current == null) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     if (overIndex !== index) setOverIndex(index);
@@ -112,16 +115,23 @@ export default function InterviewStagesList({
             Interview Stages
           </h2>
           <p className="text-xs sm:text-sm text-gray-600 font-normal mt-0.5">
-            {readOnly
-              ? "Fixed hiring pipeline based on application status."
-              : "Drag stages by the grip handle to restructure the pipeline, or use the arrows."}
+            {disabled
+              ? "This recruitment is closed. Stage changes are disabled."
+              : readOnly
+                ? "Fixed hiring pipeline based on application status."
+                : "Drag stages by the grip handle to restructure the pipeline, or use the arrows."}
           </p>
         </div>
-        {!readOnly && typeof onAddStage === "function" && (
+        {(!readOnly || disabled) && typeof onAddStage === "function" && (
           <button
             type="button"
-            onClick={onAddStage}
-            className="inline-flex items-center justify-center gap-2 bg-[#16730F] hover:bg-[#125B0C] active:scale-95 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full shadow-md transition-all shrink-0 w-full sm:w-auto"
+            disabled={isLocked}
+            title={isLocked ? "Recruitment is closed" : "Add Stage"}
+            onClick={() => {
+              if (isLocked) return;
+              onAddStage();
+            }}
+            className="inline-flex items-center justify-center gap-2 bg-[#16730F] hover:bg-[#125B0C] active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#16730F] disabled:active:scale-100 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full shadow-md transition-all shrink-0 w-full sm:w-auto"
           >
             <FaPlus className="w-3.5 h-3.5" />
             Add Stage
@@ -142,7 +152,7 @@ export default function InterviewStagesList({
             return (
               <div
                 key={stg.id || index}
-                draggable={!readOnly}
+                draggable={!isLocked}
                 onDragStart={(e) => handleDragStart(index, e)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => handleDragOver(index, e)}
@@ -156,7 +166,7 @@ export default function InterviewStagesList({
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  {!readOnly && (
+                  {!isLocked && (
                     <span
                       className="text-gray-400 hover:text-gray-600 cursor-grab active:cursor-grabbing text-base shrink-0 touch-none mt-1.5"
                       title="Drag to reorder"
@@ -205,23 +215,23 @@ export default function InterviewStagesList({
                   </div>
                 </div>
 
-                {!readOnly && (
+                {(!readOnly || disabled) && (
                   <div className="flex flex-wrap items-center gap-2 w-full sm:justify-end">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        disabled={index === 0}
+                        disabled={isLocked || index === 0}
                         onClick={() => handleMoveUp(index)}
-                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 flex items-center justify-center text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 flex items-center justify-center text-xs disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors"
                         aria-label="Move stage up"
                       >
                         <FaArrowUp className="w-2.5 h-2.5" />
                       </button>
                       <button
                         type="button"
-                        disabled={index === stageItems.length - 1}
+                        disabled={isLocked || index === stageItems.length - 1}
                         onClick={() => handleMoveDown(index)}
-                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 flex items-center justify-center text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 flex items-center justify-center text-xs disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors"
                         aria-label="Move stage down"
                       >
                         <FaArrowDown className="w-2.5 h-2.5" />
@@ -230,15 +240,19 @@ export default function InterviewStagesList({
 
                     <button
                       type="button"
-                      onClick={() => onEditStage && onEditStage(stg)}
-                      className="flex-1 min-w-[5.5rem] sm:flex-none bg-[#1A3E32] hover:bg-[#132E25] active:scale-95 text-white text-xs px-4 py-2 sm:py-1.5 rounded-full font-bold transition-all shadow-xs"
+                      disabled={isLocked}
+                      title={isLocked ? "Recruitment is closed" : "Edit stage"}
+                      onClick={() => !isLocked && onEditStage && onEditStage(stg)}
+                      className="flex-1 min-w-[5.5rem] sm:flex-none bg-[#1A3E32] hover:bg-[#132E25] active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#1A3E32] disabled:active:scale-100 text-white text-xs px-4 py-2 sm:py-1.5 rounded-full font-bold transition-all shadow-xs"
                     >
                       Edit
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteStage && onDeleteStage(stg)}
-                      className="flex-1 min-w-[5.5rem] sm:flex-none bg-[#FF3B30] hover:bg-[#E03126] active:scale-95 text-white text-xs px-4 py-2 sm:py-1.5 rounded-full font-bold transition-all shadow-xs"
+                      disabled={isLocked}
+                      title={isLocked ? "Recruitment is closed" : "Delete stage"}
+                      onClick={() => !isLocked && onDeleteStage && onDeleteStage(stg)}
+                      className="flex-1 min-w-[5.5rem] sm:flex-none bg-[#FF3B30] hover:bg-[#E03126] active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#FF3B30] disabled:active:scale-100 text-white text-xs px-4 py-2 sm:py-1.5 rounded-full font-bold transition-all shadow-xs"
                     >
                       Delete
                     </button>

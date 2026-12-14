@@ -201,6 +201,18 @@ const mapApiStagesToList = (stages = []) =>
     status: stg.status || "Not Started",
   }));
 
+const isExerciseClosed = (exercise) => {
+  if (!exercise) return false;
+  const status = String(exercise.status || "").trim().toLowerCase();
+  const dbStatus = String(exercise.rawJob?.dbStatus || "")
+    .trim()
+    .toLowerCase();
+  const rawStatus = String(exercise.rawJob?.status || "")
+    .trim()
+    .toLowerCase();
+  return status === "closed" || dbStatus === "closed" || rawStatus === "closed";
+};
+
 const applyStoredActiveStage = (exercise, jobMeta = {}, { closed = false } = {}) => {
   const stageName =
     jobMeta.activeStageName ||
@@ -379,7 +391,8 @@ export default function RecruitmentManagement() {
 
       const apps = appsRes.data?.applications || [];
       const stats = appsRes.data?.stats || {};
-      const jobTitle = appsRes.data?.job?.title;
+      const apiJob = appsRes.data?.job || {};
+      const jobTitle = apiJob?.title;
       const apiStages = pipelineRes?.data?.stages || [];
       const pipelineJob = pipelineRes?.data?.job || {};
       const auditLogs = Array.isArray(auditRes?.data) ? auditRes.data : [];
@@ -387,8 +400,20 @@ export default function RecruitmentManagement() {
       const candidates = apps.map(mapApplicationToCandidate);
       const stagesList = mapApiStagesToList(apiStages);
       const pipeline = mapApiStagesToPipeline(apiStages);
-      const isClosed =
-        String(baseExercise?.status || "").toLowerCase() === "closed";
+      const rawStatusCandidates = [
+        apiJob?.dbStatus,
+        apiJob?.status,
+        pipelineJob?.dbStatus,
+        pipelineJob?.status,
+        baseExercise?.rawJob?.dbStatus,
+        baseExercise?.status,
+      ]
+        .filter(Boolean)
+        .map((val) => String(val).trim().toLowerCase());
+      const isClosed = rawStatusCandidates.includes("closed");
+      const resolvedStatus = isClosed
+        ? "Closed"
+        : baseExercise?.status || "Open";
       const storedActive = applyStoredActiveStage(
         baseExercise,
         pipelineJob,
@@ -399,6 +424,12 @@ export default function RecruitmentManagement() {
         ...(baseExercise || {}),
         id: String(jobId),
         title: jobTitle || baseExercise?.title || "Job",
+        status: resolvedStatus,
+        rawJob: {
+          ...(baseExercise?.rawJob || {}),
+          ...apiJob,
+          ...pipelineJob,
+        },
         invited: Number(stats.total) || apps.length,
         accepted:
           (Number(stats.reviewed) || 0) +
@@ -498,6 +529,8 @@ export default function RecruitmentManagement() {
     );
   }, [exercises, selectedExercise?.id]);
 
+  const isSelectedClosed = isExerciseClosed(selectedExercise);
+
   useEffect(() => {
     setSelectionResetKey((key) => key + 1);
     setBulkMoveCandidates([]);
@@ -505,6 +538,19 @@ export default function RecruitmentManagement() {
     setMoveCandidate(null);
     setFeedbackCandidate(null);
   }, [selectedExercise?.id]);
+
+  useEffect(() => {
+    if (!isSelectedClosed) return;
+    setIsEditOpen(false);
+    setIsCloseModalOpen(false);
+    setIsStageBuilderOpen(false);
+    setEditingPipelineStage(null);
+    setStageToDeleteState(null);
+    setMoveCandidate(null);
+    setBulkMoveCandidates([]);
+    setFeedbackCandidate(null);
+    setBulkFeedbackCandidates([]);
+  }, [isSelectedClosed]);
 
   const handleViewExercise = (ex) => {
     navigate(`/employer/recruitment-management/${ex.id}`);
@@ -596,7 +642,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleEditSave = async (updated) => {
-    if (!selectedExercise?.id) return false;
+    if (!selectedExercise?.id || isSelectedClosed) return false;
     setEditing(true);
     try {
       const response = await updateEmployerJob(selectedExercise.id, {
@@ -649,7 +695,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleConfirmClose = async () => {
-    if (!selectedExercise?.id) return;
+    if (!selectedExercise?.id || isSelectedClosed) return;
     setClosing(true);
     try {
       const response = await closeEmployerJob(selectedExercise.id);
@@ -715,7 +761,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleAddStageFromBuilder = async (newStageData) => {
-    if (!selectedExercise?.id) return false;
+    if (!selectedExercise?.id || isSelectedClosed) return false;
     try {
       const response = await createPipelineStage(selectedExercise.id, {
         name: newStageData.name,
@@ -747,7 +793,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleUpdatePipelineStage = async (updatedStage) => {
-    if (!selectedExercise?.id || !updatedStage?.id) return;
+    if (!selectedExercise?.id || !updatedStage?.id || isSelectedClosed) return;
     try {
       const response = await updatePipelineStage(
         selectedExercise.id,
@@ -773,7 +819,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleDeletePipelineStage = (stageToDelete) => {
-    if (!selectedExercise?.id || !stageToDelete?.id) return;
+    if (!selectedExercise?.id || !stageToDelete?.id || isSelectedClosed) return;
 
     const fullStage =
       (selectedExercise.stagesList || []).find(
@@ -784,7 +830,7 @@ export default function RecruitmentManagement() {
   };
 
   const handleConfirmDeleteStage = async () => {
-    if (!stageToDeleteState || !selectedExercise?.id) return;
+    if (!stageToDeleteState || !selectedExercise?.id || isSelectedClosed) return;
     const fullStage = stageToDeleteState;
     setDeletingStage(true);
 
@@ -810,7 +856,13 @@ export default function RecruitmentManagement() {
   };
 
   const handleReorderPipelineStages = async (newOrderedList) => {
-    if (!selectedExercise?.id || !Array.isArray(newOrderedList)) return;
+    if (
+      !selectedExercise?.id ||
+      !Array.isArray(newOrderedList) ||
+      isSelectedClosed
+    ) {
+      return;
+    }
 
     // Pipeline flow cards may only carry id/name/count — rebuild from stagesList
     const byId = new Map(
@@ -858,7 +910,7 @@ export default function RecruitmentManagement() {
       : candidateOrList
         ? [candidateOrList]
         : [];
-    if (!selectedExercise?.id || !list.length) return false;
+    if (!selectedExercise?.id || !list.length || isSelectedClosed) return false;
 
     const stages = selectedExercise.stagesList || [];
     const matched =
@@ -991,7 +1043,14 @@ export default function RecruitmentManagement() {
       : candidateOrList
         ? [candidateOrList]
         : [];
-    if (!selectedExercise?.id || !list.length || feedbackSaving) return false;
+    if (
+      !selectedExercise?.id ||
+      !list.length ||
+      feedbackSaving ||
+      isSelectedClosed
+    ) {
+      return false;
+    }
 
     const isBulk = list.length > 1;
     setFeedbackSaving(true);
@@ -1439,7 +1498,13 @@ export default function RecruitmentManagement() {
                       <h1 className="text-xl sm:text-2xl font-bold text-[#1A3E32] tracking-tight">
                         {selectedExercise.title}
                       </h1>
-                      <span className="bg-[#E6F4EA] text-[#16730F] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                      <span
+                        className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+                          isSelectedClosed
+                            ? "bg-red-50 text-[#D93838] border border-red-200"
+                            : "bg-[#E6F4EA] text-[#16730F]"
+                        }`}
+                      >
                         {selectedExercise.status}
                       </span>
                       {detailLoading && (
@@ -1460,22 +1525,49 @@ export default function RecruitmentManagement() {
               <div className="flex flex-wrap items-center gap-2 self-stretch md:self-auto min-w-0">
                 <button
                   type="button"
-                  onClick={() => setIsEditOpen(true)}
-                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 bg-[#1A3E32] hover:bg-[#132E25] active:scale-95 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-all"
+                  disabled={isSelectedClosed}
+                  title={
+                    isSelectedClosed
+                      ? "Closed recruitments cannot be edited"
+                      : "Edit Recruitment"
+                  }
+                  onClick={() => {
+                    if (isSelectedClosed) return;
+                    setIsEditOpen(true);
+                  }}
+                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 bg-[#1A3E32] hover:bg-[#132E25] active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#1A3E32] disabled:active:scale-100 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-all"
                 >
                   <FaPencilAlt className="w-3 h-3" />
                   Edit Recruitment
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsCloseModalOpen(true)}
-                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 bg-[#FF3B30] hover:bg-[#E03126] active:scale-95 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-all"
+                  disabled={isSelectedClosed}
+                  title={
+                    isSelectedClosed
+                      ? "This recruitment is already closed"
+                      : "Close Recruitment"
+                  }
+                  onClick={() => {
+                    if (isSelectedClosed) return;
+                    setIsCloseModalOpen(true);
+                  }}
+                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 bg-[#FF3B30] hover:bg-[#E03126] active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#FF3B30] disabled:active:scale-100 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-all"
                 >
                   <FaTimes className="w-3.5 h-3.5" />
                   Close Recruitment
                 </button>
               </div>
                 </div>
+
+                {isSelectedClosed && (
+                  <div className="bg-red-50/80 border border-red-200 text-[#B91C1C] text-xs sm:text-sm font-medium rounded-2xl px-4 py-3 flex items-center gap-2">
+                    <FaTimesCircle className="w-4 h-4 shrink-0" />
+                    <span>
+                      This recruitment exercise is closed. Editing, pipeline stage changes, and candidate actions are disabled.
+                    </span>
+                  </div>
+                )}
 
                 <div
                   data-tour-id="rm-stats"
@@ -1530,6 +1622,8 @@ export default function RecruitmentManagement() {
                   onAddStage={() => setIsStageBuilderOpen(true)}
                   onDeleteStage={handleDeletePipelineStage}
                   onReorderStages={handleReorderPipelineStages}
+                  readOnly={isSelectedClosed}
+                  disabled={isSelectedClosed}
                 />
 
                 <div
@@ -1627,22 +1721,27 @@ export default function RecruitmentManagement() {
                     <CandidateListTable
                       candidates={filteredCandidates}
                       selectionResetKey={selectionResetKey}
+                      disabled={isSelectedClosed}
                       onViewCandidateProfile={(cand) =>
                         handleViewCandidateProfile(cand, "overview")
                       }
                       onFeedback={(cand) => {
+                        if (isSelectedClosed) return;
                         setBulkFeedbackCandidates([]);
                         setFeedbackCandidate(cand);
                       }}
                       onMoveStage={(cand) => {
+                        if (isSelectedClosed) return;
                         setBulkMoveCandidates([]);
                         setMoveCandidate(cand);
                       }}
                       onBulkMove={(cands) => {
+                        if (isSelectedClosed) return;
                         setMoveCandidate(null);
                         setBulkMoveCandidates(cands);
                       }}
                       onBulkFeedback={(cands) => {
+                        if (isSelectedClosed) return;
                         setFeedbackCandidate(null);
                         setBulkFeedbackCandidates(cands);
                       }}
@@ -1653,6 +1752,7 @@ export default function RecruitmentManagement() {
                 {activeTab === "stages" && (
                   <InterviewStagesList
                     stages={selectedExercise.stagesList || []}
+                    disabled={isSelectedClosed}
                     onAddStage={() => setIsStageBuilderOpen(true)}
                     onEditStage={(stg) => setEditingPipelineStage(stg)}
                     onDeleteStage={handleDeletePipelineStage}
@@ -1720,9 +1820,10 @@ export default function RecruitmentManagement() {
           candidate={viewProfileCandidate}
           jobId={selectedExercise?.id}
           initialTab={profileInitialTab}
-          onMoveToNextStage={(cand) => setMoveCandidate(cand)}
-          onChangeOutcome={(cand) => setMoveCandidate(cand)}
-          onSendFeedback={(cand) => setFeedbackCandidate(cand)}
+          readOnly={isSelectedClosed}
+          onMoveToNextStage={(cand) => !isSelectedClosed && setMoveCandidate(cand)}
+          onChangeOutcome={(cand) => !isSelectedClosed && setMoveCandidate(cand)}
+          onSendFeedback={(cand) => !isSelectedClosed && setFeedbackCandidate(cand)}
         />
 
         <CandidateFeedbackModal

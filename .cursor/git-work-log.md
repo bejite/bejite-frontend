@@ -1,5 +1,36 @@
 # Git Work Log
 
+## 2026-12-14 09:35 (WAT) — Disable all mutation buttons when Recruitment Management exercise is closed
+
+- **Repo**: `bejite-frontend` (branch: `dev.emma`)
+- **Summary**: Updated Recruitment Management (`/employer/recruitment-management/:id`) so closed recruitment exercises detect `Closed` status reliably, display a read-only closed banner, lock drag-and-drop stage reordering, and disable all edit, close, pipeline stage, and candidate mutation buttons (including actions inside the candidate profile modal).
+- **Changed**: `src/pages/employerDashboard/RecruitmentManagement.jsx`, `src/components/recruitment-management/{PipelineFlow,InterviewStagesList,CandidateListTable,CandidateProfileModal}.jsx`, `e2e/recruitment-closed-disabled.spec.js`, `playwright.config.js`.
+- **Conventional type** (for next commit): `fix` + scope `recruitment`
+
+### Proposed Commit Message
+
+```
+fix(recruitment): disable action buttons when recruitment exercise is closed
+
+Closed recruitment exercises previously kept Edit Recruitment, Close
+Recruitment, pipeline stage delete/add controls, drag reordering, and
+candidate action buttons active even after status changed to Closed.
+
+- Added reliable closed-status detection and handler guards in
+  RecruitmentManagement so closed exercises cannot be edited, closed
+  again, reordered, or mutated.
+- Disabled Edit Recruitment and Close Recruitment header buttons and
+  added a clear banner stating that actions are locked for closed
+  exercises.
+- Locked pipeline drag-and-drop reordering and disabled Add Stage,
+  stage Edit/Delete/Move arrows, Candidate Feedback/Move checkboxes and
+  actions, plus mutation controls inside CandidateProfileModal.
+- Added Playwright verification covering closed vs open recruitment
+  exercises.
+```
+
+---
+
 ## 2026-12-13 23:36 (WAT) — Add corporate company layers, targeted pitches by sector/company, and Pitch-to-Inbox discussions
 
 - **Repo**: `bejite-frontend` (branch: `dev.emma`)
