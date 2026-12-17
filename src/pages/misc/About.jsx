@@ -55,21 +55,18 @@ const VALUE_PILLARS = [
 
 const EMPLOYER_STEPS = [
   {
-    step: "01",
     icon: Building2,
     title: "Create & Log In as an Employer",
     description:
       "Set up your individual or corporate employer account in minutes and enter your company or role details.",
   },
   {
-    step: "02",
     icon: Search,
     title: "Search with Advanced Search Engine (ASE)",
     description:
       "Visit the Advanced Search page, enter the exact skills, qualifications, and preferences you need, and instantly view every candidate who matches.",
   },
   {
-    step: "03",
     icon: MessageSquare,
     title: "Chat, Interview & Hire — Free First Step",
     description:
@@ -79,21 +76,18 @@ const EMPLOYER_STEPS = [
 
 const JOBSEEKER_STEPS = [
   {
-    step: "01",
     icon: UserCheck,
     title: "Create Your Jobseeker Account",
     description:
       "Sign up as a jobseeker and choose your availability mode so employers know when you are ready for opportunities.",
   },
   {
-    step: "02",
     icon: Briefcase,
     title: "Complete Every Field in Your Profile & CV",
     description:
       "Filling out every section of your profile and CV maximizes your visibility in employer searches and surfaces you to recruiters who need your skills.",
   },
   {
-    step: "03",
     icon: Users,
     title: "Follow Employers, Network & Manage Offers",
     description:
@@ -276,31 +270,21 @@ export default function About() {
             {/* Employers Track */}
             {(guideAudience === "all" || guideAudience === "employers") && (
               <div className="rounded-2xl border border-[#16730F]/20 bg-[#F6F8F6]/70 p-5 sm:p-7 space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#16730F]">
-                      For Employers
-                    </span>
-                    <h3 className="text-xl font-bold text-[#1A3E32] mt-0.5">
-                      Reach the Most Job Seekers Today
-                    </h3>
-                  </div>
-                  <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#16730F] text-white shadow-xs">
-                    <Building2 className="w-5 h-5" />
-                  </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#16730F]">
+                    For Employers
+                  </span>
+                  <h3 className="text-xl font-bold text-[#1A3E32] mt-0.5">
+                    Reach the Most Job Seekers Today
+                  </h3>
                 </div>
 
                 <div className="space-y-4">
-                  {EMPLOYER_STEPS.map(({ step, icon: Icon, title, description }) => (
+                  {EMPLOYER_STEPS.map(({ icon: Icon, title, description }) => (
                     <div
-                      key={step}
+                      key={title}
                       className="rounded-xl border border-[#1A3E32]/10 bg-white p-4 sm:p-5 flex items-start gap-4 shadow-2xs"
                     >
-                      <div className="flex flex-col items-center gap-1 shrink-0">
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4E9] text-[#16730F] font-extrabold text-xs border border-[#16730F]/15">
-                          {step}
-                        </span>
-                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <Icon className="w-4 h-4 text-[#16730F] shrink-0" />
@@ -326,31 +310,21 @@ export default function About() {
             {/* Jobseekers Track */}
             {(guideAudience === "all" || guideAudience === "jobseekers") && (
               <div className="rounded-2xl border border-[#1A3E32]/15 bg-[#F6F8F6]/70 p-5 sm:p-7 space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#16730F]">
-                      For Jobseekers
-                    </span>
-                    <h3 className="text-xl font-bold text-[#1A3E32] mt-0.5">
-                      Reach the Most Employers Today
-                    </h3>
-                  </div>
-                  <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#1A3E32] text-white shadow-xs">
-                    <Briefcase className="w-5 h-5" />
-                  </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#16730F]">
+                    For Jobseekers
+                  </span>
+                  <h3 className="text-xl font-bold text-[#1A3E32] mt-0.5">
+                    Reach the Most Employers Today
+                  </h3>
                 </div>
 
                 <div className="space-y-4">
-                  {JOBSEEKER_STEPS.map(({ step, icon: Icon, title, description }) => (
+                  {JOBSEEKER_STEPS.map(({ icon: Icon, title, description }) => (
                     <div
-                      key={step}
+                      key={title}
                       className="rounded-xl border border-[#1A3E32]/10 bg-white p-4 sm:p-5 flex items-start gap-4 shadow-2xs"
                     >
-                      <div className="flex flex-col items-center gap-1 shrink-0">
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4E9] text-[#16730F] font-extrabold text-xs border border-[#16730F]/15">
-                          {step}
-                        </span>
-                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <Icon className="w-4 h-4 text-[#16730F] shrink-0" />
@@ -424,17 +398,17 @@ export default function About() {
                   Join employers and jobseekers already connecting directly on
                   Bejite.com.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-center gap-3 pt-1">
                   <Link
                     to="/signup"
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1A3E32] hover:bg-[#EAF4E9] transition-colors"
+                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1A3E32] hover:bg-[#EAF4E9] transition-colors"
                   >
                     <span>Get Started with Bejite</span>
-                    <ArrowRight className="w-4 h-4 text-[#16730F]" />
+                    <ArrowRight className="w-4 h-4 shrink-0 text-[#16730F]" />
                   </Link>
                   <Link
                     to="/teams"
-                    className="inline-flex items-center justify-center rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+                    className="inline-flex items-center justify-center whitespace-nowrap rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
                   >
                     Meet Our Team
                   </Link>
