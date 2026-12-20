@@ -39,3 +39,11 @@ src/config.js
 # Obfuscated dropper previously committed as ./init — never track again
 /init
 config.bat
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Editor and tool folders
+.cursor/
