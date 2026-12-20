@@ -38,7 +38,11 @@ jobs:
       # -------------------------------------------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
-
+      # -------------------------------------------------------------
+      # 1b. Malware scan (runs before anything is installed)
+      # -------------------------------------------------------------
+      - name: Malware scan
+        run: bash scripts/scan-malware.sh
       # -------------------------------------------------------------
       # 2. Setup Node.js (20+ required by Playwright)
       # -------------------------------------------------------------
