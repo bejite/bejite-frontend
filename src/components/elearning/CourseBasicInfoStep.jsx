@@ -11,7 +11,7 @@ import {
 import { toast } from "react-toastify";
 import { COURSE_SUBJECT_AREAS } from "../../services/elearningService";
 
-export const LEARNING_LEVELS = [
+const LEARNING_LEVELS = [
   {
     value: "Beginner",
     label: "Beginner",

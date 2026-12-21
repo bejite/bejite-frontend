@@ -1,5 +1,9 @@
-import { Route, Navigate, useParams } from "react-router-dom";
+import { Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "../../components/ProtectedRoute.jsx";
+import {
+  LegacyCourseEditRedirect,
+  LegacyCourseDetailsRedirect,
+} from "./LegacyCourseRedirects.jsx";
 import {
   CandidateSearchPage,
   CreateJob,
@@ -16,16 +20,6 @@ import {
   CourseBuilderPage,
   PartnerCourseDetailsPage,
 } from "../lazyPages.js";
-
-const LegacyCourseEditRedirect = () => {
-  const { courseId } = useParams();
-  return <Navigate to={`/e-learning/partner/${courseId}/edit`} replace />;
-};
-
-const LegacyCourseDetailsRedirect = () => {
-  const { courseId } = useParams();
-  return <Navigate to={`/e-learning/partner/${courseId}`} replace />;
-};
 
 const guard = (element, message, requiredRole = "recruiter") => (
   <ProtectedRoute

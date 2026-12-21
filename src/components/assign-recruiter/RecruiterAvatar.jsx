@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { profilePhotoUrl } from "../../utils/profilePhotoUrl";
 
-export function getInitials(name) {
+function getInitials(name) {
   if (!name) return "R";
   const parts = String(name).trim().split(/\s+/);
   if (parts.length >= 2) {
