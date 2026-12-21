@@ -34,7 +34,8 @@ function isGlitchtipNoise(text) {
 Sentry.init({
   dsn,
   enabled: Boolean(dsn),
-  environment: import.meta.env.MODE,
+  environment: import.meta.env.VITE_APP_ENV || import.meta.env.MODE,
+  sendDefaultPii: false,
   tracesSampleRate: 0,
   ignoreErrors: [/Mixed Content/i, /ResizeObserver loop/i],
   denyUrls: [/app\.glitchtip\.com/i, /^chrome:\/\//i, /^chrome-extension:\/\//i],
