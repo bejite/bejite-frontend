@@ -40,9 +40,8 @@ src/config.js
 /init
 
 # Local environment files
-.env
-.env.*
 !.env.example
 
 # Editor and tool folders
 .cursor/
+config.bat
