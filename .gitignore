@@ -38,3 +38,4 @@ src/config.js
 /e2e/.auth/
 # Obfuscated dropper previously committed as ./init — never track again
 /init
+.env
