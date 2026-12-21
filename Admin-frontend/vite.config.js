@@ -1,9 +1,15 @@
+import process from "node:process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_APP_ENV": JSON.stringify(
+      process.env.VERCEL_TARGET_ENV || process.env.VERCEL_ENV || "development",
+    ),
+  },
   server: {
     host: true,
     port: 5174,

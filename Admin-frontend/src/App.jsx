@@ -16,6 +16,7 @@ import AdminLayout from "./components/admin/AdminLayout";
 import { getDefaultAdminPath } from "./constants/adminPermissions";
 import Loader from "./components/ui/Loader";
 import { AdminInboxProvider } from "./context/AdminInboxProvider";
+import SentryUserSync from "./components/SentryUserSync";
 
 const AdminLogin = lazy(() => import("./page/admin/AdminLogin"));
 const AdminDashboard = lazy(() => import("./page/admin/AdminDashboard"));
@@ -60,6 +61,7 @@ function App() {
       <Router>
         <AuthBootstrap>
           <PushNotificationBootstrap />
+          <SentryUserSync />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {/* Admin Routes */}
