@@ -92,6 +92,11 @@ export default defineConfig(({ mode }) => {
   const sentryAuthToken = env.SENTRY_AUTH_TOKEN;
 
   return {
+    define: {
+      "import.meta.env.VITE_APP_ENV": JSON.stringify(
+        env.VERCEL_TARGET_ENV || env.VERCEL_ENV || mode,
+      ),
+    },
     server: {
       // Bind IPv4 localhost so port conflicts are detected reliably on Windows
       // (host: true / dual-stack can let two apps both claim the same port).
@@ -119,6 +124,9 @@ export default defineConfig(({ mode }) => {
               project: env.SENTRY_PROJECT || "bejite-frontend",
               url: env.SENTRY_URL || "https://app.glitchtip.com/",
               authToken: sentryAuthToken,
+              sourcemaps: {
+                filesToDeleteAfterUpload: ["./dist/**/*.map"],
+              },
             }),
           ]
         : []),
