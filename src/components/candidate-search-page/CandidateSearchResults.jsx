@@ -32,9 +32,19 @@ const CandidateSearchResults = ({
   const [pagination, setPagination] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsLoadingMore, setSuggestionsLoadingMore] = useState(false);
+  const [suggestionsError, setSuggestionsError] = useState(null);
+  const [suggestionPagination, setSuggestionPagination] = useState(null);
+  const [suggestionPage, setSuggestionPage] = useState(1);
+
   // Refs to track and cancel duplicate requests (handles React StrictMode)
   const abortControllerRef = useRef(null);
   const requestIdRef = useRef(0);
+  const suggestionAbortRef = useRef(null);
+  const suggestionRequestIdRef = useRef(0);
 
   // Fetch already invited candidates for this employer
   useEffect(() => {
@@ -282,6 +292,13 @@ const CandidateSearchResults = ({
   );
 
   useEffect(() => {
+    setShowSuggestions(false);
+    setSuggestions([]);
+    setSuggestionsError(null);
+    setSuggestionPagination(null);
+    setSuggestionPage(1);
+    suggestionAbortRef.current?.abort();
+
     if (!enabled) {
       setLoading(false);
       setLoadingMore(false);
@@ -354,6 +371,11 @@ const CandidateSearchResults = ({
           Number(c.id) === candidateId ? { ...c, isInvited: true } : c
         )
       );
+      setSuggestions((prev) =>
+        prev.map((c) =>
+          Number(c.id) === candidateId ? { ...c, isInvited: true } : c
+        )
+      );
     }
     setInviteSuccess(true);
     setTimeout(() => setInviteSuccess(false), 3500);
@@ -364,6 +386,101 @@ const CandidateSearchResults = ({
       return;
     }
     fetchCandidates(currentPage + 1, { append: true });
+  };
+
+  const fetchSuggestions = useCallback(
+    async (pageNum, { append = false } = {}) => {
+      suggestionAbortRef.current?.abort();
+      suggestionAbortRef.current = new AbortController();
+      const currentRequestId = ++suggestionRequestIdRef.current;
+
+      try {
+        if (append) {
+          setSuggestionsLoadingMore(true);
+        } else {
+          setSuggestionsLoading(true);
+        }
+        setSuggestionsError(null);
+
+        const queryParams = buildCandidateSearchParams(searchCriteria, pageNum, 10, {
+          matchMode: "suggestion",
+        });
+        const token =
+          localStorage.getItem("accessToken") ||
+          localStorage.getItem("authToken") ||
+          localStorage.getItem("token");
+
+        const response = await fetch(
+          `${API_URL}/api/cv/employee/search?${queryParams.toString()}`,
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: token ? `Bearer ${token}` : "",
+            },
+            credentials: "include",
+            signal: suggestionAbortRef.current.signal,
+          },
+        );
+
+        if (currentRequestId !== suggestionRequestIdRef.current) return;
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(
+            errorData.message ||
+              errorData.error ||
+              "Could not load suggested candidates.",
+          );
+        }
+
+        const data = await response.json();
+        if (currentRequestId !== suggestionRequestIdRef.current) return;
+
+        const formatted = formatCandidates(data.data || data.candidates || []);
+        setSuggestionPagination(data.pagination || null);
+        setSuggestionPage(pageNum);
+
+        if (append) {
+          setSuggestions((prev) => {
+            const existingIds = new Set(prev.map((candidate) => candidate.id));
+            return [
+              ...prev,
+              ...formatted.filter((candidate) => !existingIds.has(candidate.id)),
+            ];
+          });
+        } else {
+          setSuggestions(formatted);
+        }
+      } catch (fetchError) {
+        if (fetchError.name === "AbortError") return;
+        if (currentRequestId !== suggestionRequestIdRef.current) return;
+        setSuggestionsError(
+          fetchError.message || "Could not load suggested candidates.",
+        );
+      } finally {
+        if (currentRequestId === suggestionRequestIdRef.current) {
+          setSuggestionsLoading(false);
+          setSuggestionsLoadingMore(false);
+        }
+      }
+    },
+    [formatCandidates, searchCriteria],
+  );
+
+  const handleShowSuggestions = () => {
+    setShowSuggestions(true);
+    fetchSuggestions(1);
+  };
+
+  const handleHideSuggestions = () => {
+    setShowSuggestions(false);
+    suggestionAbortRef.current?.abort();
+  };
+
+  const handleLoadMoreSuggestions = () => {
+    if (suggestionsLoadingMore || !suggestionPagination?.hasNext) return;
+    fetchSuggestions(suggestionPage + 1, { append: true });
   };
 
   if (loading) {
@@ -403,6 +520,7 @@ const CandidateSearchResults = ({
         count={candidates.length}
         total={pagination?.total}
         compact={compact}
+        showCount={!loading}
       />
       <div>
         {candidates.length > 0 ? (
@@ -431,6 +549,73 @@ const CandidateSearchResults = ({
           onUpgrade={() => navigate("/subscription-pricing")}
         />
       )}
+      {showSuggestions && (
+        <div className="mt-4 border-t border-[#556B1F]/60 pt-3">
+          <SearchResultsHeader
+            count={suggestions.length}
+            total={suggestionPagination?.total}
+            compact={compact}
+            title="Suggestions"
+            showCount={!suggestionsLoading}
+          />
+          {suggestionsLoading ? (
+            <div className="flex justify-center py-6">
+              <Loader
+                fullscreen={false}
+                description="Loading suggestions..."
+                textColor="text-white"
+              />
+            </div>
+          ) : suggestionsError ? (
+            <p className="px-3 py-4 text-center text-sm text-red-200">{suggestionsError}</p>
+          ) : suggestions.length > 0 ? (
+            suggestions.map((candidate) => (
+              <React.Fragment key={`suggestion-${candidate.id}`}>
+                <CandidateProfile
+                  candidate={candidate}
+                  isInvited={isCandidateInvited(candidate)}
+                  onViewProfile={onViewProfile}
+                  onInvite={handleInviteClick}
+                  compact={compact}
+                />
+                <Divider compact={compact} />
+              </React.Fragment>
+            ))
+          ) : (
+            <p className="px-3 py-4 text-center text-sm text-white/85">
+              No suggested candidates found for this search.
+            </p>
+          )}
+          {!suggestionsLoading && suggestions.length > 0 && suggestionPagination?.hasNext && (
+            <LoadMoreSection
+              compact={compact}
+              loading={suggestionsLoadingMore}
+              error={null}
+              onLoadMore={handleLoadMoreSuggestions}
+              onUpgrade={() => navigate("/subscription-pricing")}
+            />
+          )}
+        </div>
+      )}
+      <div className="flex justify-center px-2 py-4">
+        {showSuggestions ? (
+          <button
+            type="button"
+            onClick={handleHideSuggestions}
+            className="rounded-3xl border border-white/50 px-5 py-2 text-sm font-medium text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            Hide suggestions
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleShowSuggestions}
+            className="rounded-3xl bg-[#6B8E23] hover:bg-[#556B1F] px-5 py-2 text-sm font-medium text-white transition-colors cursor-pointer"
+          >
+            Suggestion
+          </button>
+        )}
+      </div>
       <InterviewInviteModal
         isOpen={isModalOpen}
         onClose={handleModalClose}
@@ -596,14 +781,22 @@ const ActionButton = ({ label, onClick, primary = false }) => (
   </button>
 );
 
-const SearchResultsHeader = ({ count, total, compact }) => (
+const SearchResultsHeader = ({
+  count,
+  total,
+  compact,
+  title = "Search Results",
+  showCount = true,
+}) => (
   <div className={compact ? "px-2 py-3 border-b border-[#556B1F]/50" : "text-center p-5"}>
-    <p className={`text-white font-semibold ${compact ? "text-base" : "text-[20px]"}`}>Search Results</p>
-    <p className={`text-white/90 ${compact ? "text-xs mt-0.5" : ""}`}>
-      {typeof total === "number" && total > count
-        ? `Showing ${count} of ${total} candidates`
-        : `${count} candidate${count === 1 ? "" : "s"} found`}
-    </p>
+    <p className={`text-white font-semibold ${compact ? "text-base" : "text-[20px]"}`}>{title}</p>
+    {showCount && (
+      <p className={`text-white/90 ${compact ? "text-xs mt-0.5" : ""}`}>
+        {typeof total === "number" && total > count
+          ? `Showing ${count} of ${total} candidates`
+          : `${count} candidate${count === 1 ? "" : "s"} found`}
+      </p>
+    )}
   </div>
 );
 

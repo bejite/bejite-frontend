@@ -1,4 +1,9 @@
-export function buildCandidateSearchParams(searchCriteria = {}, page = 1, limit = 10) {
+export function buildCandidateSearchParams(
+  searchCriteria = {},
+  page = 1,
+  limit = 10,
+  { matchMode = "strict" } = {},
+) {
   const queryParams = new URLSearchParams();
 
   const appendIfPresent = (paramName, rawValue) => {
@@ -30,6 +35,9 @@ export function buildCandidateSearchParams(searchCriteria = {}, page = 1, limit 
 
   queryParams.append("page", String(page));
   queryParams.append("limit", String(limit));
+  if (matchMode === "suggestion") {
+    queryParams.append("match_mode", "suggestion");
+  }
 
   return queryParams;
 }
