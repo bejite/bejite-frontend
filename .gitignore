@@ -38,4 +38,10 @@ src/config.js
 /e2e/.auth/
 # Obfuscated dropper previously committed as ./init — never track again
 /init
-.env
+
+# Local environment files
+!.env.example
+
+# Editor and tool folders
+.cursor/
+config.bat
