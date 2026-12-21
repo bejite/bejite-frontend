@@ -12,6 +12,7 @@ import JobseekerHiringProcessReminder from "./components/JobseekerHiringProcessR
 import FeatureTour from "./components/FeatureTour.jsx";
 import PageLoader from "./components/PageLoader.jsx";
 import PageViewTracker from "./components/PageViewTracker.jsx";
+import SentryUserSync from "./components/SentryUserSync.jsx";
 import AppRoutes from "./app/routes/AppRoutes.jsx";
 import { GOOGLE_CLIENT_ID as CONFIGURED_GOOGLE_CLIENT_ID } from "./config.mjs";
 
@@ -31,6 +32,7 @@ function App() {
         <Router>
           <AuthBootstrap>
             <PageViewTracker />
+            <SentryUserSync />
             <VerifiedBadgeSync />
             <PushNotificationBootstrap />
             <Suspense fallback={<PageLoader />}>
