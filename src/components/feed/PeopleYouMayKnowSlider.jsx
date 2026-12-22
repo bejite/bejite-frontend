@@ -21,7 +21,10 @@ import {
 import { toast } from "react-toastify";
 import * as connectionsApi from "../../services/connectionsApi";
 import * as followsApi from "../../services/followsApi";
-import { getAuthorProfileImageUrl } from "../../utils/profileImageUtils";
+import {
+  getAuthorProfileImageUrl,
+  PROFILE_PHOTO_PLACEHOLDER,
+} from "../../utils/profileImageUtils";
 import { formatDisplayPersonName } from "../../utils/personDisplayName";
 import DisplayNameWithBadge from "../DisplayNameWithBadge";
 import { filterAdminUsersFromSearch } from "../../utils/filterAdminUsers";
@@ -1052,10 +1055,14 @@ const PeopleYouMayKnowSlider = ({
                     className="w-full h-36 sm:h-40 bg-gray-100 relative overflow-hidden cursor-pointer"
                   >
                     <img
-                      src={photoUrl}
+                      src={photoUrl || PROFILE_PHOTO_PLACEHOLDER}
                       alt={displayName}
                       className="w-full h-full object-cover object-center group-hover/card:scale-105 transition-transform duration-300"
                       loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = PROFILE_PHOTO_PLACEHOLDER;
+                      }}
                     />
                   </div>
 
