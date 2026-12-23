@@ -60,11 +60,12 @@ function PostMediaModal({ item, onClose }) {
   );
 }
 
-function VideoMediaTile({ item, onOpen }) {
+function VideoMediaTile({ item, onOpen, matchRowHeight, rowHeight, onNaturalHeight }) {
   const videoUrl = resolvePostMediaUrl(item.url);
   const posterUrl = getVideoPosterUrl(item);
   const hoverVideoRef = useRef(null);
   const [hovering, setHovering] = useState(false);
+  const [aspect, setAspect] = useState(16 / 9);
 
   const handleMouseEnter = useCallback(() => {
     setHovering(true);
@@ -82,63 +83,151 @@ function VideoMediaTile({ item, onOpen }) {
     el.currentTime = 0;
   }, []);
 
+  const handlePosterLoad = useCallback((event) => {
+    const img = event.currentTarget;
+    const { naturalWidth, naturalHeight } = img;
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      setAspect(naturalWidth / naturalHeight);
+      const width = img.parentElement?.clientWidth || img.clientWidth;
+      if (width > 0) {
+        const viewportCap = window.innerHeight * 0.55;
+        const maxHeight = window.innerWidth >= 640 ? Math.min(viewportCap, 384) : viewportCap;
+        onNaturalHeight?.(Math.round(Math.min(width * (naturalHeight / naturalWidth), maxHeight)));
+      }
+    }
+  }, [onNaturalHeight]);
+
   if (!videoUrl) return null;
 
   return (
-    <button
-      type="button"
-      className="relative w-full rounded-xl overflow-hidden bg-black group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16730F]"
-      onClick={onOpen}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      aria-label="Play video"
-    >
-      {posterUrl ? (
-        <img
-          src={posterUrl}
-          alt="Video thumbnail"
-          className={`w-full max-h-[55vh] sm:max-h-96 object-cover transition-opacity duration-200 ${
-            hovering ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-      ) : (
-        <div
-          className={`w-full max-h-[55vh] sm:max-h-96 min-h-[200px] bg-neutral-900 transition-opacity duration-200 ${
-            hovering ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-      )}
-      <video
-        ref={hoverVideoRef}
-        src={videoUrl}
-        muted
-        playsInline
-        loop
-        preload="metadata"
-        className={`absolute inset-0 w-full h-full max-h-[55vh] sm:max-h-96 object-contain bg-black transition-opacity duration-200 ${
-          hovering ? 'opacity-100' : 'opacity-0 pointer-events-none'
+    <div className={`flex w-full ${matchRowHeight || rowHeight ? 'h-full' : 'justify-center'}`}>
+      <button
+        type="button"
+        className={`relative overflow-hidden rounded-xl bg-black group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16730F] ${
+          rowHeight ? 'w-full' : matchRowHeight ? 'h-full w-full' : 'w-full max-h-[55vh] sm:max-h-96'
         }`}
-      />
-      <span
-        className={`absolute inset-0 flex items-center justify-center bg-black/25 transition-opacity ${
-          hovering ? 'opacity-0' : 'opacity-100'
-        }`}
+        style={rowHeight ? { height: rowHeight } : matchRowHeight ? undefined : { aspectRatio: String(aspect) }}
+        onClick={onOpen}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        aria-label="Play video"
       >
-        <span className="w-14 h-14 rounded-full bg-black/55 flex items-center justify-center text-white">
-          <FaPlay className="ml-1" size={22} />
+        {posterUrl ? (
+          <img
+            src={posterUrl}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl brightness-75 saturate-150"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-neutral-900" />
+        )}
+        <div className="absolute inset-0 bg-black/20" aria-hidden />
+        {posterUrl ? (
+          <img
+            src={posterUrl}
+            alt="Video thumbnail"
+            onLoad={handlePosterLoad}
+            className={`absolute left-1/2 top-1/2 z-10 max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain transition-opacity duration-200 ${
+              hovering ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
+        ) : null}
+        <video
+          ref={hoverVideoRef}
+          src={videoUrl}
+          muted
+          playsInline
+          loop
+          preload="metadata"
+          className={`absolute inset-0 z-10 h-full w-full object-contain transition-opacity duration-200 ${
+            hovering ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+        />
+        <span
+          className={`absolute inset-0 z-20 flex items-center justify-center bg-black/20 transition-opacity ${
+            hovering ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white">
+            <FaPlay className="ml-1" size={22} />
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+    </div>
   );
 }
 
-function ImageMediaTile({ item, onOpen }) {
+function ImageMediaTile({ item, onOpen, sharedHeight, onNaturalHeight }) {
   const imageUrl = resolvePostMediaUrl(item.url);
+  const frameRef = useRef(null);
+  const [naturalHeight, setNaturalHeight] = useState(0);
+
+  const reportNaturalHeight = useCallback((img) => {
+    if (!img || img.dataset.naturalMedia !== 'true') return;
+    const height = Math.round(img.getBoundingClientRect().height);
+    if (height < 1) return;
+    setNaturalHeight(height);
+    onNaturalHeight?.(height);
+  }, [onNaturalHeight]);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return undefined;
+    const observer = new ResizeObserver(() => {
+      const img = frame.querySelector('img[data-natural-media="true"]');
+      if (img) reportNaturalHeight(img);
+    });
+    observer.observe(frame);
+    const img = frame.querySelector('img[data-natural-media="true"]');
+    if (img?.complete) reportNaturalHeight(img);
+    return () => observer.disconnect();
+  }, [reportNaturalHeight, imageUrl]);
+
   if (!imageUrl) return null;
+
+  const useBlurFrame = sharedHeight > 0 && naturalHeight > 0 && naturalHeight + 2 < sharedHeight;
+
+  if (sharedHeight > 0 && naturalHeight > 0) {
+    return (
+      <button
+        type="button"
+        ref={frameRef}
+        className="relative w-full overflow-hidden rounded-xl bg-black cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16730F]"
+        style={{ height: sharedHeight }}
+        onClick={onOpen}
+        aria-label="View image"
+      >
+        {useBlurFrame ? (
+          <>
+            <img
+              src={imageUrl}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl brightness-75 saturate-150"
+            />
+            <div className="absolute inset-0 bg-black/20" aria-hidden />
+            <img
+              src={imageUrl}
+              alt="Post media"
+              className="absolute left-1/2 top-1/2 z-10 max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain hover:opacity-95 transition-opacity"
+            />
+          </>
+        ) : (
+          <img
+            src={imageUrl}
+            alt="Post media"
+            className="h-full w-full object-cover hover:opacity-95 transition-opacity"
+          />
+        )}
+      </button>
+    );
+  }
 
   return (
     <button
       type="button"
+      ref={frameRef}
       className="w-full rounded-xl overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16730F]"
       onClick={onOpen}
       aria-label="View image"
@@ -146,6 +235,8 @@ function ImageMediaTile({ item, onOpen }) {
       <img
         src={imageUrl}
         alt="Post media"
+        data-natural-media="true"
+        onLoad={(event) => reportNaturalHeight(event.currentTarget)}
         className="w-full rounded-xl max-h-[55vh] sm:max-h-96 object-cover hover:opacity-95 transition-opacity"
       />
     </button>
@@ -155,6 +246,23 @@ function ImageMediaTile({ item, onOpen }) {
 export default function PostMediaGallery({ media }) {
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [modalItem, setModalItem] = useState(null);
+
+  const matchRowHeight =
+    Array.isArray(media) &&
+    media.length > 1 &&
+    media.some((item) => isVideoMedia(item)) &&
+    media.some((item) => !isVideoMedia(item));
+  const [imageHeights, setImageHeights] = useState({});
+  const sharedImageHeight =
+    Array.isArray(media) && media.length > 1
+      ? Math.max(0, ...Object.values(imageHeights))
+      : 0;
+
+  const handleNaturalHeight = useCallback((index, height) => {
+    setImageHeights((current) => (
+      current[index] === height ? current : { ...current, [index]: height }
+    ));
+  }, []);
 
   if (!media || media.length === 0) return null;
 
@@ -175,7 +283,7 @@ export default function PostMediaGallery({ media }) {
           className={
             media.length === 1
               ? 'grid grid-cols-1'
-              : 'flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1'
+              : 'flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory pb-1'
           }
           onScroll={handleMediaScroll}
         >
@@ -183,13 +291,26 @@ export default function PostMediaGallery({ media }) {
             <div
               key={item.id ?? `${item.url}-${index}`}
               className={
-                media.length === 1 ? 'w-full' : 'min-w-[80%] sm:min-w-[45%] snap-start'
+                media.length === 1
+                  ? 'w-full'
+                  : 'flex w-[80%] shrink-0 snap-start sm:w-[45%]'
               }
             >
               {isVideoMedia(item) ? (
-                <VideoMediaTile item={item} onOpen={() => setModalItem(item)} />
+                <VideoMediaTile
+                  item={item}
+                  matchRowHeight={matchRowHeight}
+                  rowHeight={sharedImageHeight}
+                  onNaturalHeight={(height) => handleNaturalHeight(index, height)}
+                  onOpen={() => setModalItem(item)}
+                />
               ) : (
-                <ImageMediaTile item={item} onOpen={() => setModalItem(item)} />
+                <ImageMediaTile
+                  item={item}
+                  sharedHeight={sharedImageHeight}
+                  onNaturalHeight={(height) => handleNaturalHeight(index, height)}
+                  onOpen={() => setModalItem(item)}
+                />
               )}
             </div>
           ))}
