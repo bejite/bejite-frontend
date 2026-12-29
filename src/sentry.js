@@ -40,6 +40,9 @@ Sentry.init({
   ignoreErrors: [/Mixed Content/i, /ResizeObserver loop/i],
   denyUrls: [/app\.glitchtip\.com/i, /^chrome:\/\//i, /^chrome-extension:\/\//i],
   beforeBreadcrumb(breadcrumb) {
+    if (breadcrumb.category === "ui.click" && breadcrumb.message) {
+      breadcrumb.message = breadcrumb.message.replace(/\[(alt|title|aria-label)="[^"]*"\]/g, "");
+    } 
     const message = String(breadcrumb?.message || "");
     const url = String(breadcrumb?.data?.url || breadcrumb?.data?.to || "");
     if (/mixed content/i.test(message)) return null;
@@ -51,7 +54,7 @@ Sentry.init({
     if (/mixed content/i.test(text)) return null;
     if (isGlitchtipNoise(text)) return null;
     if (!withinQuota()) return null;
-    event.user = { ...event.user, ip_address: null };
+    event.user = { ...event.user, ip_address: "0.0.0.0" };
     return event;
   },
 });
