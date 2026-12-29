@@ -21,9 +21,15 @@ Sentry.init({
   tracesSampleRate: 0,
   ignoreErrors: [/ResizeObserver loop/i],
   denyUrls: [/app\.glitchtip\.com/i, /^chrome:\/\//i, /^chrome-extension:\/\//i],
+  beforeBreadcrumb(breadcrumb) {
+    if (breadcrumb.category === "ui.click" && breadcrumb.message) {
+      breadcrumb.message = breadcrumb.message.replace(/\[(alt|title|aria-label)="[^"]*"\]/g, "");
+    }
+    return breadcrumb;
+  },
   beforeSend(event) {
     if (!withinQuota()) return null;
-    event.user = { ...event.user, ip_address: null };
+    event.user = { ...event.user, ip_address: "0.0.0.0" };
     return event;
   },
 });
