@@ -23,6 +23,7 @@ Sentry.init({
   denyUrls: [/app\.glitchtip\.com/i, /^chrome:\/\//i, /^chrome-extension:\/\//i],
   beforeSend(event) {
     if (!withinQuota()) return null;
+    event.user = { ...event.user, ip_address: null };
     return event;
   },
 });
