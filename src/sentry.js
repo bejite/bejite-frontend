@@ -42,7 +42,7 @@ Sentry.init({
   beforeBreadcrumb(breadcrumb) {
     if (breadcrumb.category === "ui.click" && breadcrumb.message) {
       breadcrumb.message = breadcrumb.message.replace(/\[(alt|title|aria-label)="[^"]*"\]/g, "");
-    } 
+    }
     const message = String(breadcrumb?.message || "");
     const url = String(breadcrumb?.data?.url || breadcrumb?.data?.to || "");
     if (/mixed content/i.test(message)) return null;
