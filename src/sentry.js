@@ -51,6 +51,7 @@ Sentry.init({
     if (/mixed content/i.test(text)) return null;
     if (isGlitchtipNoise(text)) return null;
     if (!withinQuota()) return null;
+    event.user = { ...event.user, ip_address: null };
     return event;
   },
 });
